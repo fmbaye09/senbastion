@@ -1,0 +1,22 @@
+{
+  "version": 4,
+  "product": "SENbastion",
+  "style": "flat-design-pinned",
+  "defaultTheme": "light",
+  "themes": ["light", "dark"],
+  "tokens": {
+    "backdrop": "#dfdfdf",
+    "windowBg": "#f6f7f8",
+    "railBg": "#2b5b6c",
+    "coral": "#f7846e",
+    "teal": "#00a6b6",
+    "mint": "#00c997",
+    "amber": "#ffce71",
+    "outlinePetrol": "#2b5b6c",
+    "fonts": {
+      "display": "Advent Pro",
+      "sans": "Lato",
+      "mono": "JetBrains Mono"
+    }
+  }
+}

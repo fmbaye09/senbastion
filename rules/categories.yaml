@@ -1,0 +1,324 @@
+categories:
+  rancongiciel:
+    id: rancongiciel
+    label: "Rançongiciel / Chiffrement malveillant"
+    mitre_attack: "TA0040 (Impact) · T1486 (Data Encrypted for Impact) · T1490 (Inhibit System Recovery)"
+    nist_sp_800_61: "Malicious Code / Ransomware Impact"
+    base_score: 36
+    probable_cause: "Exécution de charge malveillante chiffrante avec tentative d'entrave à la restauration et demande de rançon."
+    keywords:
+      - pattern: "ransom"
+        weight: 18
+        label: "Mention explicite de rançon / ransomware"
+      - pattern: "rançon"
+        weight: 18
+        label: "Mention de rançon en français"
+      - pattern: "rançongiciel"
+        weight: 20
+        label: "Identification directe d'un rançongiciel"
+      - pattern: "encrypt"
+        weight: 14
+        label: "Activité de chiffrement massif détectée"
+      - pattern: "chiffrement"
+        weight: 14
+        label: "Chiffrement non autorisé de fichiers"
+      - pattern: ".locked"
+        weight: 16
+        label: "Extension de fichiers chiffrés (.locked)"
+      - pattern: "vssadmin"
+        weight: 18
+        label: "Suppression des clichés instantanés (vssadmin)"
+      - pattern: "shadow copy"
+        weight: 16
+        label: "Altération des copies de sauvegarde locales"
+      - pattern: "readme_restore"
+        weight: 16
+        label: "Note de rançon déposée sur le système"
+      - pattern: "lockbit"
+        weight: 18
+        label: "Signature associée à une famille de rançongiciels"
+      - pattern: "blackcat"
+        weight: 18
+        label: "Signature associée à une famille de rançongiciels"
+      - pattern: "bitcoin"
+        weight: 10
+        label: "Référence à un portefeuille de paiement de rançon"
+      - pattern: "extorsion"
+        weight: 14
+        label: "Double extorsion ou menace de publication"
+    confinement_actions:
+      - id: "ran_01"
+        phase: "0–15 min · Isolation immédiate"
+        title: "Déconnecter du réseau les hôtes affectés sans éteindre la mémoire vive"
+        detail: "Isoler les postes et serveurs chiffrés (VLAN de quarantaine ou coupure réseau) en préservant la RAM pour analyse forensique."
+      - id: "ran_02"
+        phase: "0–15 min · Isolation immédiate"
+        title: "Désactiver les comptes à privilèges et sessions SMB/RDP actives"
+        detail: "Bloquer les partages réseau et révoquer les jetons d'administration afin d'arrêter la propagation latérale."
+      - id: "ran_03"
+        phase: "15 min–2 h · Endiguement & Préservation"
+        title: "Vérifier l'intégrité et l'isolation des sauvegardes hors ligne"
+        detail: "Contrôler que les sauvegardes immuables ou hors site n'ont pas été atteintes avant toute tentative de restauration."
+      - id: "ran_04"
+        phase: "15 min–2 h · Endiguement & Préservation"
+        title: "Préserver les journaux, binaires malveillants et notes de rançon (Art. 7)"
+        detail: "Conserver les journaux système/réseau pendant au moins 6 mois conformément à l'article 7 de la Loi n° 2026-20."
+      - id: "ran_05"
+        phase: "Conformité & Juridique · Loi n° 2026-20"
+        title: "Préparer la notification simultanée ANC/CERT national et Autorité sectorielle (Art. 35)"
+        detail: "Transmettre les informations disponibles sans délai et au plus tard sous 24 heures suivant le constat."
+      - id: "ran_06"
+        phase: "Conformité & Juridique · Art. 14 & 29"
+        title: "Rappel légal : exclusion du paiement de rançon en assurance et dépôt de plainte"
+        detail: "Les articles 14 et 29 interdisent l'inclusion du paiement de rançon dans les contrats d'assurance et subordonnent toute indemnisation au dépôt d'une plainte judiciaire."
+
+  compte_compromis:
+    id: compte_compromis
+    label: "Compromission de compte privilégié / Identité"
+    mitre_attack: "TA0006 (Credential Access) · T1078 (Valid Accounts) · T1110 (Brute Force)"
+    nist_sp_800_61: "Unauthorized Access / Credential Compromise"
+    base_score: 28
+    probable_cause: "Usurpation ou compromission d'identifiants légitimes (avec ou sans contournement MFA) permettant un accès non autorisé."
+    keywords:
+      - pattern: "impossible travel"
+        weight: 18
+        label: "Connexion géographiquement impossible détectée"
+      - pattern: "brute force"
+        weight: 12
+        label: "Tentatives répétées d'authentification par force brute"
+      - pattern: "mfa fatigue"
+        weight: 18
+        label: "Contournement par fatigue MFA"
+      - pattern: "kerberoast"
+        weight: 18
+        label: "Extraction de tickets Kerberos (Kerberoasting)"
+      - pattern: "pass-the-hash"
+        weight: 18
+        label: "Mouvement latéral par réutilisation de condensat"
+      - pattern: "privilege escalation"
+        weight: 16
+        label: "Élévation de privilèges suspecte"
+      - pattern: "administrateur"
+        weight: 12
+        label: "Compte à privilèges d'administration impliqué"
+      - pattern: "admin"
+        weight: 10
+        label: "Compte administrateur ciblé"
+      - pattern: "domain admin"
+        weight: 20
+        label: "Compromission potentielle d'un administrateur de domaine"
+      - pattern: "token"
+        weight: 10
+        label: "Suspicion de vol ou réutilisation de jeton de session"
+      - pattern: "connexion anormale"
+        weight: 14
+        label: "Session authentifiée atypique hors plage habituelle"
+      - pattern: "vpn"
+        weight: 8
+        label: "Accès distant VPN impliqué dans l'alerte"
+    confinement_actions:
+      - id: "cmp_01"
+        phase: "0–15 min · Isolation immédiate"
+        title: "Désactiver le compte suspect et révoquer toutes les sessions actives"
+        detail: "Révoquer les jetons OAuth/SAML/Kerberos (double rotation KRBTGT si domaine compromis) et couper les tunnels VPN actifs."
+      - id: "cmp_02"
+        phase: "0–15 min · Isolation immédiate"
+        title: "Réinitialiser les secrets, clés API et facteurs MFA associés"
+        detail: "Forcer le renouvellement des mots de passe et ré-enrôler les dispositifs d'authentification forte."
+      - id: "cmp_03"
+        phase: "15 min–2 h · Endiguement & Préservation"
+        title: "Auditer les actions effectuées et les mouvements latéraux depuis l'accès"
+        detail: "Contrôler les créations de comptes secondaires, tâches planifiées, règles de transfert et accès aux bases sensibles."
+      - id: "cmp_04"
+        phase: "15 min–2 h · Endiguement & Préservation"
+        title: "Archiver les journaux d'authentification et de contrôle d'accès (Art. 7)"
+        detail: "Garantir la conservation intègre des journaux AD, IAM, VPN et pare-feu pendant au moins 6 mois."
+      - id: "cmp_05"
+        phase: "Conformité & Juridique · Loi n° 2026-20"
+        title: "Évaluer l'accès aux données personnelles (Art. 13) et notifier sous 24 h (Art. 35)"
+        detail: "Si des données personnelles ont été consultées ou extraites, préparer la notification CDP sous 72 h en plus de l'Art. 35."
+
+  deni_de_service:
+    id: deni_de_service
+    label: "Déni de service / Indisponibilité critique"
+    mitre_attack: "TA0040 (Impact) · T1498 (Network Denial of Service) · T1499 (Endpoint DoS)"
+    nist_sp_800_61: "Denial of Service (DoS / DDoS)"
+    base_score: 30
+    probable_cause: "Saturation volontaire des capacités réseau, applicatives ou d'infrastructure entraînant une dégradation ou interruption de service."
+    keywords:
+      - pattern: "ddos"
+        weight: 20
+        label: "Attaque par déni de service distribué (DDoS)"
+      - pattern: "syn flood"
+        weight: 16
+        label: "Saturation TCP SYN Flood"
+      - pattern: "amplification"
+        weight: 14
+        label: "Attaque par amplification réseau (DNS/NTP/UDP)"
+      - pattern: "saturation"
+        weight: 14
+        label: "Saturation de bande passante ou de connexions"
+      - pattern: "indisponibilité"
+        weight: 14
+        label: "Indisponibilité avérée du service"
+      - pattern: "503"
+        weight: 10
+        label: "Erreurs HTTP 503 Service Unavailable en masse"
+      - pattern: "bande passante"
+        weight: 12
+        label: "Congestion critique de la bande passante"
+      - pattern: "dns flood"
+        weight: 16
+        label: "Inondation de requêtes DNS"
+      - pattern: "bgp"
+        weight: 12
+        label: "Anomalie ou perturbation de routage BGP"
+      - pattern: "netflow"
+        weight: 8
+        label: "Télémétrie NetFlow indiquant un pic anormal"
+    confinement_actions:
+      - id: "dos_01"
+        phase: "0–15 min · Mitigation réseau"
+        title: "Activer le filtrage anti-DDoS / centre de nettoyage (scrubbing) amont"
+        detail: "Coordonner immédiatement le filtrage de trafic illégitime avec l'opérateur de transit ou le prestataire agréé."
+      - id: "dos_02"
+        phase: "0–15 min · Mitigation réseau"
+        title: "Appliquer limitation de débit (rate-limiting) et règles WAF/ACL d'urgence"
+        detail: "Protéger les points de terminaison critiques et bloquer les signatures ou plages sources abusives."
+      - id: "dos_03"
+        phase: "15 min–2 h · Continuité d'activité (Art. 7)"
+        title: "Activer le Plan de Continuité d'Activité (PCA) et basculer sur liens de secours"
+        detail: "Vérifier que l'attaque ne sert pas de diversion pour masquer une intrusion ou exfiltration simultanée."
+      - id: "dos_04"
+        phase: "15 min–2 h · Préservation des preuves"
+        title: "Capturer les flux NetFlow/PCAP représentatifs et journaux pendant ≥ 6 mois"
+        detail: "Documenter la volumétrie, la durée exacte et le nombre d'usagers impactés pour l'évaluation Article 24."
+      - id: "dos_05"
+        phase: "Conformité & Juridique · Loi n° 2026-20"
+        title: "Notifier l'ANC/CERT national et l'Autorité sectorielle sous 24 h (Art. 35)"
+        detail: "Préciser les conséquences sur la continuité des services essentiels et la disponibilité de solutions de rechange."
+
+  fuite_donnees:
+    id: fuite_donnees
+    label: "Exfiltration / Fuite de données sensibles ou personnelles"
+    mitre_attack: "TA0010 (Exfiltration) · T1041 (Exfiltration Over C2) · T1567 (Exfiltration Over Web)"
+    nist_sp_800_61: "Improper Usage / Information Exposure & Data Breach"
+    base_score: 32
+    probable_cause: "Extraction non autorisée ou exposition publique de données confidentielles, stratégiques ou à caractère personnel."
+    keywords:
+      - pattern: "exfiltration"
+        weight: 20
+        label: "Exfiltration de données détectée"
+      - pattern: "dump"
+        weight: 14
+        label: "Extraction massive de base de données (dump)"
+      - pattern: "données personnelles"
+        weight: 18
+        label: "Implication explicite de données à caractère personnel"
+      - pattern: "cni"
+        weight: 14
+        label: "Données d'identité nationale (CNI/passeport) exposées"
+      - pattern: "passeport"
+        weight: 14
+        label: "Données de passeport impliquées"
+      - pattern: "santé"
+        weight: 14
+        label: "Données sensibles de santé impliquées"
+      - pattern: "s3 public"
+        weight: 16
+        label: "Exposition publique d'un compartiment de stockage"
+      - pattern: "rclone"
+        weight: 16
+        label: "Outil de transfert massif sortant (rclone) détecté"
+      - pattern: "transfert inhabituel"
+        weight: 14
+        label: "Volume de transfert sortant anormal"
+      - pattern: "leak"
+        weight: 16
+        label: "Fuite ou publication de données signalée"
+      - pattern: "base clients"
+        weight: 14
+        label: "Exposition d'une base usagers ou clients"
+      - pattern: "dlp"
+        weight: 10
+        label: "Alerte déclenchée par sonde DLP"
+    confinement_actions:
+      - id: "fui_01"
+        phase: "0–15 min · Coupure des flux"
+        title: "Bloquer immédiatement les flux sortants vers les destinations suspectes"
+        detail: "Couper les sessions C2, révoquer les clés d'accès au stockage objet et restreindre les permissions publiques."
+      - id: "fui_02"
+        phase: "15 min–2 h · Qualification du périmètre"
+        title: "Inventorier la nature, le volume et les catégories de données compromises"
+        detail: "Déterminer si des données à caractère personnel ou des informations classifiées IIC (Art. 43) sont concernées."
+      - id: "fui_03"
+        phase: "15 min–2 h · Préservation des preuves"
+        title: "Conserver les journaux DLP, proxy, pare-feu et bases de données (Art. 7)"
+        detail: "Sécuriser les preuves d'accès et de transfert pour les agents assermentés du CERT national (Art. 33)."
+      - id: "fui_04"
+        phase: "Conformité & Juridique · CDP Art. 13 (72 h)"
+        title: "Préparer la notification à la CDP et l'information des personnes concernées sous 72 h"
+        detail: "Évaluer si une demande écrite d'allongement de délai auprès de l'ANC est nécessaire (Art. 13 al. 2)."
+      - id: "fui_05"
+        phase: "Conformité & Juridique · Art. 35 & Art. 43"
+        title: "Notifier simultanément l'ANC/CERT national et l'Autorité sectorielle sous 24 h"
+        detail: "Respecter les règles strictes de confidentialité sur les informations liées aux IIC (Art. 43)."
+
+  systeme_industriel:
+    id: systeme_industriel
+    label: "Compromission de système industriel (OT / SCADA / ICS)"
+    mitre_attack: "TA0108 (Impact ICS) · T0855 (Unauthorized Command Message) · T0831 (Manipulation of Control)"
+    nist_sp_800_61: "OT / ICS Industrial Control System Incident"
+    base_score: 38
+    probable_cause: "Accès illicite ou altération des commandes/paramètres sur des équipements industriels ou réseaux OT/SCADA."
+    keywords:
+      - pattern: "scada"
+        weight: 20
+        label: "Système de supervision SCADA concerné"
+      - pattern: "modbus"
+        weight: 18
+        label: "Protocole industriel Modbus ciblé"
+      - pattern: "plc"
+        weight: 18
+        label: "Automate programmable industriel (PLC) affecté"
+      - pattern: "automate"
+        weight: 18
+        label: "Altération ou alerte sur automate industriel"
+      - pattern: "dnp3"
+        weight: 18
+        label: "Protocole de télégestion DNP3 impliqué"
+      - pattern: "opc-ua"
+        weight: 16
+        label: "Protocole industriel OPC-UA impliqué"
+      - pattern: "hmi"
+        weight: 16
+        label: "Interface homme-machine (IHM/HMI) affectée"
+      - pattern: "sous-station"
+        weight: 16
+        label: "Équipement de sous-station ou réseau critique touché"
+      - pattern: "télégestion"
+        weight: 16
+        label: "Système de télégestion industrielle ciblé"
+      - pattern: "vanne"
+        weight: 14
+        label: "Commande d'actionneur physique (vanne/turbine) suspecte"
+      - pattern: "ics"
+        weight: 14
+        label: "Environnement ICS/OT mentionné"
+    confinement_actions:
+      - id: "ics_01"
+        phase: "0–15 min · Sécurité physique & sûreté procédé"
+        title: "Basculer les équipements critiques en contrôle manuel/local sécurisé"
+        detail: "Ne pas arrêter brutalement un procédé industriel sans validation sûreté ; privilégier l'isolation logique IT/OT."
+      - id: "ics_02"
+        phase: "0–15 min · Isolation IT/OT"
+        title: "Couper la passerelle ou le rebond entre le réseau bureautique (IT) et la zone OT"
+        detail: "Fermer les accès distants de télémaintenance et vérifier les postes d'ingénierie."
+      - id: "ics_03"
+        phase: "15 min–2 h · Vérification d'intégrité"
+        title: "Contrôler l'intégrité des programmes automates, consignes et firmwares"
+        detail: "Comparer les projets automate avec les sauvegardes de référence hors ligne certifiées."
+      - id: "ics_04"
+        phase: "Conformité & Juridique · Loi n° 2026-20"
+        title: "Déclencher l'alerte immédiate au CERT national (Art. 31/35) et Autorité sectorielle"
+        detail: "Inclure l'évaluation des risques de dommages matériels ou corporels considérables (Art. 35 al. 1)."

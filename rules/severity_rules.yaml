@@ -1,0 +1,153 @@
+legal_framework:
+  law_name: "Loi n° 2026-20 du 10 septembre 2026 sur la protection des Infrastructures d'Information critiques et la sécurité numérique"
+  journal_officiel: "Journal officiel de la République du Sénégal n° 7939 du samedi 17 octobre 2026"
+  notification_deadline_hours: 24
+  cdp_deadline_hours: 72
+  log_retention_months: 6
+  recipients_iic:
+    - "Autorité nationale de Cybersécurité (via le CERT national — Art. 31 & 35)"
+    - "Autorité sectorielle compétente (et CERT sectoriel — Art. 35 & 37)"
+  recipient_personal_data: "Commission des Données à caractère Personnel (CDP — Art. 13, sous 72 h)"
+  ordinary_regime_note: "Régime ordinaire (Art. 9) : notification immédiate auprès d'un prestataire de services de cybersécurité agréé (Art. 15) ; déclaration volontaire possible à l'Autorité nationale de Cybersécurité."
+
+sectors:
+  - id: "energie"
+    label: "Opérateur désigné comme critique — Secteur Énergie"
+    authority: "Autorité sectorielle — Énergie"
+  - id: "eau"
+    label: "Opérateur désigné comme critique — Secteur Eau & Assainissement"
+    authority: "Autorité sectorielle — Hydraulique & Assainissement"
+  - id: "finance"
+    label: "Opérateur désigné comme critique — Secteur Finance & Paiements"
+    authority: "Autorité sectorielle — Finances & Régulation bancaire"
+  - id: "telecoms"
+    label: "Opérateur désigné comme critique — Secteur Télécommunications & Numérique"
+    authority: "Autorité sectorielle — Communications électroniques"
+  - id: "sante"
+    label: "Opérateur désigné comme critique — Secteur Santé"
+    authority: "Autorité sectorielle — Santé publique"
+  - id: "transport"
+    label: "Opérateur désigné comme critique — Secteur Transports & Logistique portuaire/aérienne"
+    authority: "Autorité sectorielle — Transports & Infrastructures"
+  - id: "administration_office"
+    label: "Institution classée d'office IIC (Art. 20 : Défense, Sécurité publique, Justice, Adm. pénitentiaire, Douanes)"
+    authority: "Autorité ministérielle de tutelle (Art. 20)"
+
+technical_signals:
+  - id: "sig_prod_down"
+    label: "Interruption ou arrêt de service en production"
+    patterns: ["arrêt total", "hors service", "down", "service interrompu", "coupure", "interruption de service", "production bloquée"]
+    points: 16
+    legal_ref: "Art. 35 al. 1 (perturbation opérationnelle grave)"
+  - id: "sig_lateral"
+    label: "Propagation latérale ou compromission multi-hôtes"
+    patterns: ["latéral", "lateral movement", "multi-hôtes", "contrôleur de domaine", "domain controller", "psexec", "wmiexec"]
+    points: 14
+    legal_ref: "Art. 24 c) & Art. 35"
+  - id: "sig_pii"
+    label: "Atteinte potentielle aux données à caractère personnel"
+    patterns: ["données personnelles", "cni", "passeport", "nss", "dossier médical", "base clients", "usagers", "pii", "rgpd", "cdp"]
+    points: 14
+    flag: "personal_data"
+    legal_ref: "Art. 13 (notification CDP 72 h)"
+  - id: "sig_transborder"
+    label: "Impact transfrontière potentiel (CEDEAO / UEMOA / partenaires)"
+    patterns: ["transfrontière", "uemoa", "cedeao", "filiale", "interconnexion internationale", "cross-border", "étranger"]
+    points: 10
+    flag: "transborder"
+    legal_ref: "Art. 35 al. 4 §4 & al. 7"
+  - id: "sig_critical_env"
+    label: "Système critique ou production explicitement mentionné"
+    patterns: ["critique", "production", "prod", "coeur de réseau", "facturation", "scada", "paiement", "guichet unique"]
+    points: 10
+    legal_ref: "Art. 23 & 24"
+  - id: "sig_preprod_blocked"
+    label: "Environnement non critique ou attaque bloquée sans impact"
+    patterns: ["préproduction", "preprod", "staging", "sandbox", "bloqué par le pare-feu", "bloquées par le pare-feu", "tentative bloquée", "aucun impact"]
+    points: -26
+    legal_ref: "Atténuation d'impact (Art. 24)"
+
+article_24_criteria:
+  - id: "art24_a"
+    code: "Art. 24 a)"
+    label: "Nombre d'utilisateurs tributaires du service fourni"
+    description: "Volume de citoyens, usagers ou entreprises dépendant directement du service affecté."
+    levels:
+      aucun: 0
+      modere: 4
+      eleve: 8
+      majeur: 14
+  - id: "art24_b"
+    code: "Art. 24 b)"
+    label: "Dépendance d'autres secteurs essentiels"
+    description: "Effet domino sur la santé, l'énergie, les télécoms, la finance ou les transports."
+    levels:
+      aucun: 0
+      modere: 5
+      eleve: 10
+      majeur: 16
+  - id: "art24_c"
+    code: "Art. 24 c)"
+    label: "Conséquences (degré et durée) sur les fonctions économiques, sociétales ou la sécurité publique"
+    description: "Ampleur opérationnelle, financière ou sécuritaire de la perturbation et durée estimée."
+    levels:
+      aucun: 0
+      modere: 5
+      eleve: 11
+      majeur: 18
+  - id: "art24_d"
+    code: "Art. 24 d)"
+    label: "Importance économique de l'entité"
+    description: "Poids économique et stratégique de l'opérateur dans la chaîne de valeur nationale."
+    levels:
+      aucun: 0
+      modere: 3
+      eleve: 6
+      majeur: 10
+  - id: "art24_e"
+    code: "Art. 24 e)"
+    label: "Ampleur de la zone géographique touchée"
+    description: "Portée locale, régionale, nationale ou transfrontière de l'incident."
+    levels:
+      aucun: 0
+      modere: 3
+      eleve: 7
+      majeur: 12
+  - id: "art24_f"
+    code: "Art. 24 f)"
+    label: "Disponibilité de solutions de rechange pour le niveau de service"
+    description: "Absence ou insuffisance de bascule de secours permettant de maintenir un service suffisant."
+    levels:
+      aucun: 0
+      modere: 4
+      eleve: 8
+      majeur: 14
+
+severity_thresholds:
+  - level: "CRITIQUE"
+    min_score: 75
+    color: "critical"
+    summary: "Perturbation grave avérée ou imminente sur une infrastructure critique."
+  - level: "ÉLEVÉE"
+    min_score: 50
+    color: "high"
+    summary: "Incident significatif nécessitant confinement immédiat et notification Art. 35."
+  - level: "MODÉRÉE"
+    min_score: 25
+    color: "moderate"
+    summary: "Incident contenu ou impact limité ; vigilance et évaluation humaine requises."
+  - level: "FAIBLE"
+    min_score: 0
+    color: "low"
+    summary: "Événement mineur ou bloqué sans perturbation significative des services essentiels."
+
+sanctions_reference:
+  administrative:
+    - "Avertissement ou blâme (Art. 51 §1–2)"
+    - "Amende administrative de 1 000 000 à 800 000 000 FCFA (Art. 51 §3)"
+    - "Amende portée de 1 % à 5 % du chiffre d'affaires si la gravité dépasse 800 M FCFA (Art. 51 §4)"
+  penal_corporate:
+    - "Responsabilité pénale de la personne morale exploitant une IIC pour défaut de déclaration d'incident (Art. 53 §9)"
+    - "Défaut d'information des clients après violation de données sauf sursis de l'ANC (Art. 53 §10)"
+  penal_individual:
+    - "Emprisonnement de 6 mois à 5 ans et amende de 500 000 à 10 000 000 FCFA pour le préposé omettant de déclarer un incident critique au CERT national ou sectoriel (Art. 54 §6)"
