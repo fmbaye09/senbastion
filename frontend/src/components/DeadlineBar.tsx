@@ -35,16 +35,16 @@ export function DeadlineBar({ countdown, art35Required, compact = false }: Deadl
   const ratio = Math.min(1, Math.max(0, elapsedSec / 86400));
 
   let tone: "normal" | "warning" | "critical" = "normal";
-  let statusText = "Dans les délais (< H+12)";
+  let statusText = "Dans les délais";
   if (remaining24 <= 0) {
     tone = "critical";
     statusText = "Échéance 24 h dépassée";
   } else if (elapsedHours >= 20) {
     tone = "critical";
-    statusText = "Palier H+20 atteint (< 4 h)";
+    statusText = "Moins de 4 h restantes";
   } else if (elapsedHours >= 12) {
     tone = "warning";
-    statusText = "Palier H+12 atteint";
+    statusText = "Plus de 12 h écoulées";
   }
 
   const remaining72 =
@@ -55,10 +55,10 @@ export function DeadlineBar({ countdown, art35Required, compact = false }: Deadl
   if (compact) {
     const textColor =
       tone === "critical"
-        ? "var(--coral)"
+        ? "var(--danger)"
         : tone === "warning"
-        ? "var(--ink-petrol)"
-        : "var(--mint)";
+        ? "var(--warn)"
+        : "var(--text)";
     return (
       <span className="mono" style={{ color: textColor, fontWeight: 700, fontSize: 13 }}>
         {remaining24 <= 0
@@ -69,30 +69,25 @@ export function DeadlineBar({ countdown, art35Required, compact = false }: Deadl
   }
 
   return (
-    <section className="deadline-card" aria-label="Chronogramme réglementaire 24 heures">
+    <section className="panel" aria-label="Délai de 24 heures">
       <div className="deadline-head">
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span
-              className={`live-dot ${
-                tone === "critical" ? "crit" : tone === "warning" ? "warn" : ""
-              }`}
-            />
             <span style={{ fontWeight: 500 }}>
               {art35Required
-                ? "Chronogramme réglementaire 24 h (Art. 35)"
-                : "Suivi horaire de vigilance (hors seuil Art. 35)"}
+                ? "Délai de notification de 24 h (art. 35)"
+                : "Suivi du temps (notification 24 h non requise)"}
             </span>
             <span
               className={`tag ${
-                tone === "critical" ? "tag-coral" : tone === "warning" ? "tag-amber" : "tag-mint"
+                tone === "critical" ? "tag-danger" : tone === "warning" ? "tag-warn" : "tag-ok"
               }`}
             >
               {statusText}
             </span>
           </div>
           <div className="field-hint mono" style={{ marginTop: 4 }}>
-            Constat {countdown.detected_at.slice(0, 16).replace("T", " ")} UTC · Échéance{" "}
+            Constat {countdown.detected_at.slice(0, 16).replace("T", " ")} UTC, échéance{" "}
             {countdown.deadline_24h_iso.slice(0, 16).replace("T", " ")} UTC
           </div>
         </div>
@@ -101,11 +96,7 @@ export function DeadlineBar({ countdown, art35Required, compact = false }: Deadl
           className="deadline-clock"
           style={{
             color:
-              tone === "critical"
-                ? "var(--coral)"
-                : tone === "warning"
-                ? "var(--ink-petrol)"
-                : "var(--mint)",
+              tone === "critical" ? "var(--danger)" : tone === "warning" ? "var(--warn)" : "var(--text)",
           }}
         >
           {remaining24 <= 0
@@ -115,32 +106,23 @@ export function DeadlineBar({ countdown, art35Required, compact = false }: Deadl
       </div>
 
       <div>
-        <div className="deadline-ruler-track">
-          <div className="deadline-ruler-zone-h12" />
-          <div className="deadline-ruler-zone-h20" />
-          <div
-            className={`deadline-ruler-fill ${tone}`}
-            style={{ transform: `scaleX(${ratio})` }}
-          />
+        <div className="tl-track">
+          <span className={`tl-fill ${tone === "critical" ? "danger" : tone === "warning" ? "warn" : ""}`} style={{ width: `${ratio * 100}%` }} />
         </div>
-        <div className="deadline-ticks">
-          <span className="deadline-tick start">H+00</span>
-          <span className="deadline-tick" style={{ left: "50%" }}>
-            H+12
-          </span>
-          <span className="deadline-tick" style={{ left: "83.333%" }}>
-            H+20
-          </span>
-          <span className="deadline-tick end">H+24 Art. 35</span>
+        <div className="tl-scale field-hint" style={{ marginTop: 10 }}>
+          <span style={{ left: 0 }}>Constat</span>
+          <span style={{ left: "50%" }}>12 h</span>
+          <span style={{ left: "83.333%" }}>20 h</span>
+          <span style={{ left: "100%" }}>24 h</span>
         </div>
       </div>
 
       {countdown.cdp_72h_required && remaining72 !== null && (
         <div className="deadline-cdp">
           <span>
-            Notification connexe CDP (Art. 13) : violation de données personnelles suspectée, délai 72 h
+            Données personnelles : déclaration à la CDP sous 72 h (art. 13)
           </span>
-          <span className="mono tag tag-teal">CDP {formatRemainingSeconds(remaining72)}</span>
+          <span className="mono tag tag-info">CDP {formatRemainingSeconds(remaining72)}</span>
         </div>
       )}
     </section>

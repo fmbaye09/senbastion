@@ -1,134 +1,45 @@
-:root,
-[data-theme="light"] {
+:root, [data-theme="light"] {
   color-scheme: light;
-
-  /* Palette exacte du modèle Flat Design (377278-PC3UFV-522.jpg) */
-  --backdrop: #dfdfdf;
-  --window-bg: #f6f7f8;
-  --card-white: #ffffff;
-  --rail-bg: #2b5b6c;
-  --rail-hover: #356c80;
-  --rail-icon: #ffffff;
-  --rail-active-bg: #f6f7f8;
-  --rail-active-icon: #f7846e;
-
-  /* 4 couleurs flat signatures */
-  --coral: #f7846e;
-  --coral-hover: #ee725a;
-  --teal: #00a6b6;
-  --teal-hover: #0092a0;
-  --mint: #00c997;
-  --mint-hover: #00b386;
-  --amber: #ffce71;
-  --amber-hover: #f7c15a;
-
-  /* Encre pétrole & neutres */
-  --ink-petrol: #2b5b6c;
-  --ink-primary: #224654;
-  --ink-secondary: #4e7382;
-  --ink-muted: #6c8b97;
-  --ink-on-flat: #ffffff;
-  --ink-on-amber: #2b5b6c;
-
-  /* Bordures & surfaces secondaires */
-  --outline-petrol: #2b5b6c;
-  --border-soft: #d7e1e5;
-  --surface-tint: #eef3f5;
-  --pill-white: #f6f7f8;
-
-  /* Ombre fenêtre unique (fidèle à la maquette) */
-  --window-shadow: 0 22px 48px rgba(0, 0, 0, 0.14);
-
-  /* Polices exactes de Fonts.txt : Advent Pro + Lato */
-  --font-display: "Advent Pro", "Lato", sans-serif;
-  --font-sans: "Lato", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-
-  --r-card: 14px;
-  --r-ctrl: 6px;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --bg: #f6f7fa;
+  --surface: #ffffff;
+  --raised: #edeff5;
+  --line: #e2e5ee;
+  --text: #0c1838;
+  --muted: #566079;
+  --accent: #a8193f;
+  --accent-hover: #8a1233;
+  --link: #a8193f;
+  --danger: #cc2643;
+  --warn: #9a5b00;
+  --ok: #0d7a54;
+  --shadow: 0 8px 28px #0c183812;
 }
-
 [data-theme="dark"] {
   color-scheme: dark;
-
-  --backdrop: #0d1519;
-  --window-bg: #142128;
-  --card-white: #192931;
-  --rail-bg: #0f1b21;
-  --rail-hover: #1b313b;
-  --rail-icon: #d8e7ed;
-  --rail-active-bg: #142128;
-  --rail-active-icon: #f7846e;
-
-  --coral: #e4715c;
-  --coral-hover: #d8624d;
-  --teal: #0096a5;
-  --teal-hover: #00a9ba;
-  --mint: #00b386;
-  --mint-hover: #00c997;
-  --amber: #e9b95c;
-  --amber-hover: #f3c468;
-
-  --ink-petrol: #b9dce8;
-  --ink-primary: #eaf3f6;
-  --ink-secondary: #a8c5d0;
-  --ink-muted: #7ea0ad;
-  --ink-on-flat: #ffffff;
-  --ink-on-amber: #142128;
-
-  --outline-petrol: #3d6d7e;
-  --border-soft: #28414d;
-  --surface-tint: #1f323c;
-  --pill-white: #142128;
-
-  --window-shadow: 0 24px 54px rgba(0, 0, 0, 0.55);
+  --bg: #0a1228;
+  --surface: #121d3b;
+  --raised: #1c2a4f;
+  --line: #293860;
+  --text: #eef0ff;
+  --muted: #a8aed8;
+  --accent: #c22a54;
+  --accent-hover: #a81f46;
+  --link: #f09ab0;
+  --danger: #ff7189;
+  --warn: #f5b454;
+  --ok: #46d3a1;
+  --shadow: none;
 }
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+:root {
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --r: 12px;
+  --font-display: "Saira", var(--font-sans);
+  --navy: #0c1838;
+  --rose: #f0a0b4;
 }
-
-html,
-body {
-  margin: 0;
-  padding: 0;
-  background-color: var(--backdrop);
-  color: var(--ink-primary);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.45;
-  -webkit-font-smoothing: antialiased;
-  transition: background-color 200ms var(--ease), color 180ms var(--ease);
-}
-
-:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-}
-
-.tabular {
-  font-variant-numeric: tabular-nums;
-}
-
-.mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.display {
-  font-family: var(--font-display);
-  letter-spacing: 0.02em;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font-sans); }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -31,7 +31,7 @@ function getInitialTheme(): "light" | "dark" {
   try {
     const param = new URLSearchParams(window.location.search).get("theme");
     if (param === "dark" || param === "light") return param;
-    const saved = window.localStorage.getItem("senbastion-flat-theme");
+    const saved = window.localStorage.getItem("senbastion-ui");
     if (saved === "dark" || saved === "light") return saved;
   } catch {
     // ignore
@@ -53,7 +53,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     try {
-      window.localStorage.setItem("senbastion-flat-theme", theme);
+      window.localStorage.setItem("senbastion-ui", theme);
     } catch {
       // ignore
     }
@@ -129,11 +129,6 @@ export function App() {
     await refreshAll();
   };
 
-  const urgentIncident =
-    incidents.find((i) => i.art35_required && i.status !== "CLÔTURÉ") ??
-    incidents[0] ??
-    null;
-
   const selectedIncident =
     route.view === "incident"
       ? incidents.find((i) => i.id === route.id) ?? null
@@ -142,20 +137,16 @@ export function App() {
   const viewKey = route.view === "incident" ? `incident-${route.id}` : route.view;
 
   return (
-    <div className="flat-stage">
-      <div className="flat-window">
+    <div className="layout">
         <Sidebar
           route={route}
           onNavigate={setRoute}
-          urgentIncident={urgentIncident}
-          activeIncident={selectedIncident}
           theme={theme}
           onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
-          onRefresh={() => refreshAll().catch(() => {})}
         />
 
-        <main className="flat-canvas">
-          {error && <div className="notice-strip">{error}</div>}
+        <main className="canvas">
+          {error && <div className="notice">{error}</div>}
 
           <AnimatePresence mode="wait">
             <motion.div
@@ -214,7 +205,6 @@ export function App() {
             </motion.div>
           </AnimatePresence>
         </main>
-      </div>
     </div>
   );
 }

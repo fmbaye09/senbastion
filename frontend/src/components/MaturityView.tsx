@@ -42,29 +42,29 @@ export function MaturityView({ onUpdated }: { onUpdated?: () => void }) {
       <div className="page-head">
         <div>
           <h1 className="page-title">
-            Maturité · Loi n° 2026-20
+            Auto-évaluation
           </h1>
           <p className="page-sub">
-            Auto-évaluation en 10 points de conformité pour un exploitant d'infrastructure critique
+            Dix questions pour voir où vous en êtes face à la loi n° 2026-20.
           </p>
         </div>
       </div>
 
       {latest && (
-        <section className="flat-block flat-mint" style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+        <section className="panel" style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 13, opacity: 0.92 }}>Dernière évaluation · {latest.assessor_name}</div>
-            <div className="kpi-flat-val" style={{ marginTop: 6 }}>
+            <div style={{ fontSize: 13, opacity: 1 }}>Dernière évaluation par {latest.assessor_name}</div>
+            <div className="score" style={{ marginTop: 6 }}>
               {latest.score} / 100
             </div>
           </div>
-          <span className="tag" style={{ backgroundColor: "#ffffff", color: "var(--ink-petrol)" }}>
-            Niveau {latest.level} · {latest.recommendations.length} écart(s)
+          <span className="tag">
+            Niveau {latest.level}, {latest.recommendations.length} écart(s)
           </span>
         </section>
       )}
 
-      <form className="flat-block flat-outlined" onSubmit={handleSubmit}>
+      <form className="panel" onSubmit={handleSubmit}>
         <div className="field" style={{ maxWidth: 360 }}>
           <label htmlFor="mat-assessor">Évaluateur</label>
           <input
@@ -88,7 +88,7 @@ export function MaturityView({ onUpdated }: { onUpdated?: () => void }) {
             <tbody>
               {questions.map((q) => (
                 <tr key={q.id}>
-                  <td className="mono" style={{ whiteSpace: "nowrap", color: "var(--ink-secondary)" }}>
+                  <td className="mono" style={{ whiteSpace: "nowrap", color: "var(--muted)" }}>
                     {q.article}
                   </td>
                   <td>
@@ -126,12 +126,12 @@ export function MaturityView({ onUpdated }: { onUpdated?: () => void }) {
       </form>
 
       {latest && latest.recommendations.length > 0 && (
-        <section className="flat-block flat-outlined">
-          <h2 className="flat-card-title" style={{ color: "var(--ink-petrol)" }}>Actions prioritaires</h2>
-          <ul style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 8, color: "var(--ink-secondary)" }}>
+        <section className="panel">
+          <h2 className="panel-title" style={{ color: "var(--text)" }}>Actions prioritaires</h2>
+          <ul style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 8, color: "var(--muted)" }}>
             {latest.recommendations.map((r) => (
               <li key={r.id}>
-                <span className="mono" style={{ color: "var(--ink-primary)" }}>{r.article}</span> — {r.action} ({r.status})
+                {r.action} <span className="field-hint">({r.article}, {r.status})</span>
               </li>
             ))}
           </ul>
