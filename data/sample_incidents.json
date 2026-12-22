@@ -139,7 +139,7 @@
   },
   {
     "id": "SCEN-07",
-    "title": "[Fictif] Jalon H+14 — Compte VPN privilégié compromis (alerte H+12 dépassée)",
+    "title": "[Fictif] Compte VPN privilégié compromis",
     "format": "syslog",
     "sector": "administration_office",
     "operator_label": "Institution classée d'office IIC (Art. 20) — Scénario fictif",
@@ -162,7 +162,7 @@
   },
   {
     "id": "SCEN-08",
-    "title": "[Fictif] Jalon H+21 — Déni de service applicatif (urgence critique H+20)",
+    "title": "[Fictif] Déni de service applicatif",
     "format": "json",
     "sector": "finance",
     "operator_label": "Opérateur désigné comme critique — Secteur Finance (Scénario fictif)",

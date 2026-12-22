@@ -50,6 +50,7 @@ export function IntakeView({ meta, onSubmit, onCancel }: IntakeViewProps) {
   const [art24, setArt24] = useState<Art24Context>(DEFAULT_ART24);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [step, setStep] = useState(0);
 
   const applySample = (s: SampleIncident) => {
     setTitle(s.title);
@@ -84,6 +85,15 @@ export function IntakeView({ meta, onSubmit, onCancel }: IntakeViewProps) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (step === 0 && rawAlert.trim().length >= 5) {
+      setError("");
+      setStep(1);
+      return;
+    }
+    if (step === 1) {
+      setStep(2);
+      return;
+    }
     if (rawAlert.trim().length < 5) {
       setError("Collez ou importez une alerte brute avant de lancer l'analyse.");
       return;
@@ -112,98 +122,52 @@ export function IntakeView({ meta, onSubmit, onCancel }: IntakeViewProps) {
   };
 
   return (
-    <>
+    <div className="wizard">
       <div className="page-head">
         <div>
           <h1 className="page-title">Nouvelle alerte</h1>
-          <p className="page-sub">
-            Qualification explicable (YAML et critères Art. 24) et démarrage du compte à rebours 24 h (Art. 35)
-          </p>
+          <p className="page-sub">Le délai de 24 h court à partir de la date de constat.</p>
         </div>
         <button type="button" className="btn" onClick={onCancel}>
-          Retour au registre
+          Annuler
         </button>
       </div>
 
-      <section className="flat-block flat-outlined">
-        <div className="page-head">
-          <h2 className="flat-card-title" style={{ color: "var(--ink-petrol)" }}>
-            Scénarios de test
-          </h2>
-          <span className="mono field-hint">10 cas synthétiques</span>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {meta.samples.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className="btn btn-sm mono"
-              onClick={() => applySample(s)}
-              title={s.title}
-            >
-              {s.id}
-            </button>
-          ))}
-        </div>
-      </section>
+      <ol className="steps">
+        {["L'alerte", "Le contexte", "L'impact"].map((name, i) => (
+          <li key={name} className={i === step ? "current" : i < step ? "done" : ""}>
+            <span>{i + 1}</span>
+            {name}
+          </li>
+        ))}
+      </ol>
 
-      <form className="flat-block flat-outlined" onSubmit={handleSubmit}>
-        {error && <div className="notice-strip">{error}</div>}
+      <form className="panel" onSubmit={handleSubmit}>
+        {error && <div className="notice">{error}</div>}
 
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="inc-title">Intitulé du dossier</label>
-            <input
-              id="inc-title"
-              className="input"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Généré automatiquement si vide"
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="inc-detected">Date et heure de constat</label>
-            <input
-              id="inc-detected"
-              type="datetime-local"
-              className="input mono"
-              value={detectedLocal}
-              onChange={(e) => setDetectedLocal(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="inc-sector">Secteur et autorité sectorielle</label>
-            <select
-              id="inc-sector"
-              className="select"
-              value={sector}
-              onChange={(e) => handleSectorChange(e.target.value)}
-            >
-              {meta.sectors.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="inc-officer">Responsable désigné</label>
-            <input
-              id="inc-officer"
-              className="input"
-              value={designatedOfficer}
-              onChange={(e) => setDesignatedOfficer(e.target.value)}
-              placeholder="Nom ou fonction du RSSI"
-            />
-          </div>
-
+        {step === 0 && (
+          <div className="form-grid">
+            <div className="field full">
+              <select
+                aria-label="Partir d'un exemple fictif"
+                className="select"
+                value=""
+                onChange={(e) => {
+                  const found = meta.samples.find((x) => x.id === e.target.value);
+                  if (found) applySample(found);
+                }}
+              >
+                <option value="">Partir d'un exemple fictif (facultatif)</option>
+                {meta.samples.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.title.replace(/^\[Fictif\]\s*/i, "")}
+                  </option>
+                ))}
+              </select>
+            </div>
           <div className="field full">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <label htmlFor="inc-raw">Alerte brute (texte, JSON ou syslog)</label>
+              <label htmlFor="inc-raw">Alerte reçue (texte, JSON ou syslog)</label>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <select
                   aria-label="Format de l'alerte"
@@ -235,12 +199,63 @@ export function IntakeView({ meta, onSubmit, onCancel }: IntakeViewProps) {
               className="textarea mono"
               value={rawAlert}
               onChange={(e) => setRawAlert(e.target.value)}
-              placeholder="Coller un événement JSON SIEM, une ligne Syslog ou un texte d'alerte"
+              placeholder="Collez l'alerte ou décrivez l'incident"
               required
             />
           </div>
-        </div>
+          </div>
+        )}
 
+        {step === 1 && (
+          <>
+            <div className="form-grid">
+          <div className="field">
+            <label htmlFor="inc-title">Intitulé du dossier</label>
+            <input
+              id="inc-title"
+              className="input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Généré automatiquement si vide"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="inc-detected">Date et heure de constat</label>
+            <input
+              id="inc-detected"
+              type="datetime-local"
+              className="input mono"
+              value={detectedLocal}
+              onChange={(e) => setDetectedLocal(e.target.value)}
+              required
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="inc-sector">Secteur et autorité sectorielle</label>
+            <select
+              id="inc-sector"
+              className="select"
+              value={sector}
+              onChange={(e) => handleSectorChange(e.target.value)}
+            >
+              {meta.sectors.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="inc-officer">Responsable désigné</label>
+            <input
+              id="inc-officer"
+              className="input"
+              value={designatedOfficer}
+              onChange={(e) => setDesignatedOfficer(e.target.value)}
+              placeholder="Nom ou fonction du RSSI"
+            />
+          </div>
+            </div>
         <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
           <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13 }}>
             <input
@@ -248,7 +263,7 @@ export function IntakeView({ meta, onSubmit, onCancel }: IntakeViewProps) {
               checked={personalData}
               onChange={(e) => setPersonalData(e.target.checked)}
             />
-            Violation de données personnelles suspectée (CDP 72 h · Art. 13)
+            Des données personnelles sont peut-être touchées (CDP, 72 h, art. 13)
           </label>
           <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13 }}>
             <input
@@ -256,19 +271,23 @@ export function IntakeView({ meta, onSubmit, onCancel }: IntakeViewProps) {
               checked={transborder}
               onChange={(e) => setTransborder(e.target.checked)}
             />
-            Impact transfrontière suspecté (Art. 35 al. 4)
+            L'incident touche peut-être un autre pays (art. 35)
           </label>
         </div>
 
+          </>
+        )}
+
+        {step === 2 && (
         <div>
-          <h3 className="flat-card-title" style={{ marginBottom: 12, color: "var(--ink-petrol)" }}>
-            Critères d'impact non cumulatifs (Art. 24)
+          <h3 className="panel-title" style={{ marginBottom: 12, color: "var(--text)" }}>
+            Impact de l'incident (art. 24)
           </h3>
           <div className="art24-grid">
             {meta.article_24_criteria.map((c) => (
               <div key={c.id} className="art24-item">
                 <label htmlFor={`crit-${c.id}`} style={{ fontSize: 13, fontWeight: 500 }}>
-                  {c.code} · {c.label}
+                  {c.label}
                 </label>
                 <span className="field-hint">{c.description}</span>
                 <select
@@ -289,15 +308,19 @@ export function IntakeView({ meta, onSubmit, onCancel }: IntakeViewProps) {
           </div>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-          <button type="button" className="btn" onClick={onCancel}>
-            Annuler
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
-            {submitting ? "Qualification en cours" : "Qualifier et ouvrir le dossier"}
+        )}
+
+        <div className="wizard-foot">
+          {step > 0 && (
+            <button key="back" type="button" className="btn" onClick={() => setStep(step - 1)}>
+              Précédent
+            </button>
+          )}
+          <button key={step === 2 ? "send" : "next"} type="submit" className="btn btn-primary" disabled={submitting}>
+            {step < 2 ? "Continuer" : submitting ? "Analyse en cours…" : "Analyser et ouvrir le dossier"}
           </button>
         </div>
       </form>
-    </>
+    </div>
   );
 }
