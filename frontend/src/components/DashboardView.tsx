@@ -75,6 +75,12 @@ function Timeline({ incidents, onOpen }: { incidents: Incident[]; onOpen: (id: s
 }
 
 function Hero({ incidents, onOpen }: { incidents: Incident[]; onOpen: (id: string) => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const open = incidents.filter((i) => i.art35_required && !i.human_validated);
   const top = [...open].sort((a, b) => a.countdown.remaining_seconds_24h - b.countdown.remaining_seconds_24h)[0];
   const cats = Object.entries(
@@ -85,15 +91,26 @@ function Hero({ incidents, onOpen }: { incidents: Incident[]; onOpen: (id: strin
     }, {})
   ).sort((a, b) => b[1] - a[1]);
   if (!top) return null;
-  const left = Math.max(0, top.countdown.remaining_seconds_24h);
+  const rawLeft = Math.floor((Date.parse(top.countdown.deadline_24h_iso) - now) / 1000);
+  const overdue = rawLeft <= 0;
+  const left = Math.max(0, rawLeft);
   const used = Math.min(1, 1 - left / 86400);
   return (
     <div className="hero">
       <section className="panel hero-main">
         <div className="ring" style={{ background: `conic-gradient(var(--danger) ${used * 360}deg, var(--raised) 0)` }}>
           <div>
-            <span className="mono ring-time">{formatRemainingSeconds(left).slice(0, 5)}</span>
-            <span className="field-hint">restantes</span>
+            {overdue ? (
+              <>
+                <span className="mono ring-time" style={{ fontSize: 22, color: "var(--danger)" }}>Dépassé</span>
+                <span className="field-hint">délai 24 h</span>
+              </>
+            ) : (
+              <>
+                <span className="mono ring-time">{formatRemainingSeconds(left).slice(0, 5)}</span>
+                <span className="field-hint">restantes</span>
+              </>
+            )}
           </div>
         </div>
         <div className="hero-text">
