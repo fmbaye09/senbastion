@@ -81,6 +81,8 @@ export const api = {
         body: JSON.stringify({ model: model ?? null }),
       }
     ),
+  analyzeWithAi: (id: string) =>
+    request<Incident>(`/api/incidents/${id}/ai-analysis`, { method: "POST" }),
   validateIncident: (
     id: string,
     payload: { validator_name: string; validator_role: string; attested: boolean }

@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.countdown import compute_countdown, parse_utc, sync_milestone_alerts
+from backend.decision import build_decision
 from backend.database import (
     ROOT_DIR,
     add_action_log,
@@ -31,12 +32,28 @@ from backend.models import (
     SummarizeRequest,
     ValidateIncidentRequest,
 )
-from backend.ollama_client import check_ollama_status, generate_executive_summary
+from backend.ollama_client import check_ollama_status, analyze_incident, classify_incident, generate_executive_summary
 from backend.pdf_export import build_incident_pdf
 from backend.rules_engine import evaluate_incident, get_rules_bundle
 
 SAMPLES_PATH = ROOT_DIR / "data" / "sample_incidents.json"
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
+
+
+_REVOKE_VISA: dict[str, Any] = {
+    "human_validated": 0,
+    "validated_at": "",
+    "content_sha256": "",
+    "status": "EN_COURS",
+}
+
+
+def _revoke_visa(conn, incident_id: str) -> None:
+    cols = ", ".join(f"{k} = ?" for k in _REVOKE_VISA)
+    conn.execute(
+        f"UPDATE incidents SET {cols} WHERE id = ? AND human_validated = 1",
+        [*_REVOKE_VISA.values(), incident_id],
+    )
 
 
 def create_app(db_path: Path | None = None) -> FastAPI:
@@ -77,6 +94,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         return {
             **row_dict,
             "countdown": countdown,
+            "decision": build_decision(row_dict),
             "action_logs": logs,
         }
 
@@ -175,12 +193,14 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         )
 
     @app.post("/api/incidents")
-    def create_incident(payload: IncidentCreate) -> dict[str, Any]:
+    async def create_incident(payload: IncidentCreate) -> dict[str, Any]:
         now_dt = datetime.now(timezone.utc)
         now_iso = now_dt.isoformat()
         detected_iso = parse_utc(payload.detected_at).isoformat() if payload.detected_at else now_iso
 
+        ai_opinion = await classify_incident(payload.raw_alert, get_rules_bundle()["categories"])
         evaluation = evaluate_incident(
+            ai_opinion=ai_opinion,
             raw_alert=payload.raw_alert,
             source_format=payload.source_format,
             sector=payload.sector,
@@ -316,7 +336,9 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                 updates["status"] = payload.status
 
             if re_eval_needed:
+                previous_ai = next((r["ai"] for r in inc["triggered_rules"] if r.get("ai")), None)
                 ev = evaluate_incident(
+                    ai_opinion=previous_ai,
                     raw_alert=inc["raw_alert"],
                     source_format=inc["source_format"],
                     sector=new_sector,
@@ -349,19 +371,21 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                 )
 
             # Toute modification du contenu invalide un éventuel visa précédent
-            if any(
-                k in updates
-                for k in (
-                    "report_description",
-                    "report_root_cause",
-                    "report_mitigation",
-                    "report_transborder",
-                    "severity_score",
-                )
-            ):
-                updates["human_validated"] = 0
-                updates["validated_at"] = ""
-                updates["content_sha256"] = ""
+            signed = (
+                "title", "operator_label", "designated_officer", "detected_at", "sector",
+                "report_description", "report_root_cause", "report_mitigation",
+                "report_transborder", "executive_summary", "severity_score",
+                "art24_context", "cdp_72h_required", "transborder_impact",
+            )
+
+            def _changed(key: str) -> bool:
+                old, new = inc[key], updates[key]
+                if isinstance(old, dict):
+                    new = json.loads(new)
+                return old != new
+
+            if any(k in updates and _changed(k) for k in signed):
+                updates.update(_REVOKE_VISA)
 
             cols = ", ".join(f"{k} = ?" for k in updates)
             vals = list(updates.values()) + [incident_id]
@@ -393,6 +417,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                 "UPDATE incidents SET confinement_checklist = ?, updated_at = ? WHERE id = ?",
                 (json.dumps(checklist, ensure_ascii=False), now_iso, incident_id),
             )
+            _revoke_visa(conn, incident_id)
             state_txt = "exécutée" if payload.done else "rouverte"
             add_action_log(
                 conn,
@@ -431,6 +456,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                 "UPDATE incidents SET executive_summary = ?, summary_provider = ?, updated_at = ? WHERE id = ?",
                 (res["summary"], res["provider"], now_iso, incident_id),
             )
+            _revoke_visa(conn, incident_id)
             add_action_log(
                 conn,
                 incident_id,
@@ -445,6 +471,27 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                 "provider": res["provider"],
                 "ollama_available": res["ollama_available"],
             }
+
+    @app.post("/api/incidents/{incident_id}/ai-analysis")
+    async def ai_analysis(incident_id: str) -> dict[str, Any]:
+        with get_connection(db_path) as conn:
+            inc = _get_incident_or_404(conn, incident_id)
+        result = await analyze_incident(inc)
+        if result is None:
+            raise HTTPException(
+                status_code=503,
+                detail="IA indisponible ou réponse invalide. Vérifiez qu'Ollama est lancé, puis relancez.",
+            )
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with get_connection(db_path) as conn:
+            conn.execute(
+                "UPDATE incidents SET ai_analysis = ?, updated_at = ? WHERE id = ?",
+                (json.dumps(result, ensure_ascii=False), now_iso, incident_id),
+            )
+            _revoke_visa(conn, incident_id)
+            add_action_log(conn, incident_id, now_iso, "AI_ANALYSIS", "Assistant local",
+                           f"Propositions de l'IA générées ({result['model']}).")
+            return _enrich_incident(conn, _get_incident_or_404(conn, incident_id))
 
     @app.post("/api/incidents/{incident_id}/validate")
     def validate_incident(

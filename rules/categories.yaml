@@ -117,6 +117,14 @@ categories:
         weight: 8
         label: "Accès distant VPN impliqué dans l'alerte"
     confinement_actions:
+      - id: "cpt_priv"
+        phase: "0–15 min · Isolation immédiate"
+        title: "Retirer le compte des groupes à privilèges ajoutés sans autorisation (ex. Domain Admins)"
+        detail: "Vérifier aussi qu'aucun autre compte, rôle ou tâche planifiée n'a été créé avec cet accès."
+      - id: "cpt_ip"
+        phase: "0–15 min · Isolation immédiate"
+        title: "Bloquer les adresses IP sources suspectes sur le VPN et le pare-feu"
+        detail: "Relever d'abord les journaux de connexion, puis rechercher les mêmes adresses sur les autres comptes."
       - id: "cmp_01"
         phase: "0–15 min · Isolation immédiate"
         title: "Désactiver le compte suspect et révoquer toutes les sessions actives"
