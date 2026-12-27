@@ -24,6 +24,32 @@ def get_rules_bundle() -> dict[str, Any]:
     }
 
 
+def has_pattern(pattern: str, haystack: str) -> bool:
+    """Cherche un motif en début de mot ; les motifs courts doivent être un mot entier."""
+    p = pattern.lower()
+    regex = re.escape(p)
+    if p[0].isalnum():
+        regex = r"(?<!\w)" + regex
+    if len(p) <= 5 and p[-1].isalnum():
+        regex += r"s?(?!\w)"
+    return re.search(regex, haystack) is not None
+
+
+UNQUALIFIED = {
+    "label": "Incident à qualifier",
+    "mitre_attack": "Non déterminé",
+    "nist_sp_800_61": "Non déterminé",
+    "base_score": 15,
+    "probable_cause": "Cause non déterminée à ce stade, analyse en cours.",
+    "confinement_actions": [
+        {"id": "gen_01", "phase": "Immédiat", "title": "Vérifier la réalité et l'étendue de l'incident", "detail": "Identifier les services, systèmes et utilisateurs touchés."},
+        {"id": "gen_02", "phase": "Immédiat", "title": "Conserver les journaux et les éléments de preuve", "detail": "Ne rien effacer ni réinstaller avant analyse (Art. 7)."},
+        {"id": "gen_03", "phase": "Qualification", "title": "Désigner un responsable de l'analyse", "detail": "Confirmer la catégorie et la gravité."},
+        {"id": "gen_04", "phase": "Qualification", "title": "Évaluer l'obligation de notification", "detail": "Vérifier les critères des articles 24 et 35."},
+    ],
+}
+
+
 def parse_raw_alert(raw_alert: str, source_format: str = "auto") -> dict[str, Any]:
     text = raw_alert.strip()
     detected_format = source_format
@@ -94,6 +120,7 @@ def evaluate_incident(
     personal_data_suspected: bool = False,
     transborder_suspected: bool = False,
     art24_context: dict[str, str] | None = None,
+    ai_opinion: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     bundle = get_rules_bundle()
     categories = bundle["categories"]
@@ -110,7 +137,7 @@ def evaluate_incident(
         cat_points = 0
         for kw in cat.get("keywords", []):
             pat = kw["pattern"].lower()
-            if pat in haystack:
+            if has_pattern(pat, haystack):
                 pts = int(kw["weight"])
                 cat_points += pts
                 triggered_rules.append(
@@ -128,10 +155,11 @@ def evaluate_incident(
 
     best_cat_id = max(category_scores, key=lambda k: category_scores[k])
     if category_scores[best_cat_id] == 0:
-        best_cat_id = "compte_compromis"
+        # Aucun mot-clé reconnu : la catégorie proposée par l'IA est retenue
+        best_cat_id = ai_opinion["category_id"] if ai_opinion else "non_qualifie"
 
-    chosen_cat = categories[best_cat_id]
-    cat_matched_points = category_scores[best_cat_id]
+    chosen_cat = categories.get(best_cat_id, UNQUALIFIED)
+    cat_matched_points = category_scores.get(best_cat_id, 0)
     # Score de base de la catégorie uniquement si au moins un signal correspond, sinon base minimale
     base_cat_score = int(chosen_cat["base_score"]) if cat_matched_points > 0 else 15
 
@@ -151,6 +179,20 @@ def evaluate_incident(
             },
         )
 
+    else:
+        category_rules.insert(
+            0,
+            {
+                "id": "BASE",
+                "label": "Score de base d'une alerte",
+                "category": best_cat_id,
+                "points": base_cat_score,
+                "source": "moteur de règles",
+                "evidence": "Aucun mot-clé de catégorie reconnu",
+                "legal_ref": "Règle interne",
+            },
+        )
+
     total_score = base_cat_score + min(30, cat_matched_points)
 
     # 2. Signaux techniques transverses
@@ -158,7 +200,7 @@ def evaluate_incident(
     transborder_detected = bool(transborder_suspected)
 
     for sig in sev_cfg.get("technical_signals", []):
-        matched_pat = next((p for p in sig["patterns"] if p.lower() in haystack), None)
+        matched_pat = next((p for p in sig["patterns"] if has_pattern(p, haystack)), None)
         if matched_pat:
             pts = int(sig["points"])
             total_score += pts
@@ -218,6 +260,33 @@ def evaluate_incident(
         if final_score >= int(th["min_score"]):
             severity_level = th["level"]
             break
+
+    # Avis IA : peut relever la gravité, jamais l'abaisser
+    if ai_opinion:
+        floors = {th["level"]: int(th["min_score"]) for th in sev_cfg["severity_thresholds"]}
+        points = max(0, floors[ai_opinion["severity_level"]] - final_score)
+        final_score += points
+        if points:
+            severity_level = ai_opinion["severity_level"]
+        opinion_label = (
+            f"Avis IA : {ai_opinion['severity_level']}, {categories[ai_opinion['category_id']]['label']}"
+        )
+        evidence = ai_opinion["justification"]
+        if not points:
+            opinion_label = "Avis IA sans effet sur la gravité"
+            evidence = "La qualification repose sur les règles."
+        category_rules.append(
+            {
+                "id": "AI-OPINION",
+                "label": opinion_label,
+                "category": "avis_ia",
+                "points": points,
+                "source": f"ollama:{ai_opinion['model']}",
+                "evidence": evidence,
+                "legal_ref": "Aide à la décision, à confirmer par le responsable",
+                "ai": ai_opinion,
+            }
+        )
 
     # 4. Déclenchement juridique Art. 35 (24 h) vs Art. 9 (régime ordinaire)
     art35_required = (
@@ -289,9 +358,15 @@ def evaluate_incident(
         f"Indicateurs identifiés : {iocs_str}"
     )
     report_mitigation = (
-        "Mesures d'endiguement immédiates engagées selon la fiche opérationnelle dédiée. "
-        "Conservation des journaux système et réseau activée pour au moins 6 mois (Art. 7)."
+        "Mesures d'endiguement à engager selon la fiche opérationnelle (état détaillé ci-dessous). "
+        "Journaux système et réseau à conserver au moins 6 mois (Art. 7)."
     )
+    if cat_matched_points == 0:
+        # Aucun indice technique : ne pas déclarer une attaque qui n'est pas établie
+        report_root_cause = (
+            "Cause non confirmée à ce stade : panne technique ou acte malveillant, analyse en cours. "
+            f"Indicateurs identifiés : {iocs_str}"
+        )
     if best_cat_id == "rancongiciel":
         report_mitigation += " Rappel Art. 14 & 29 : paiement de rançon exclu des contrats d'assurance ; dépôt de plainte judiciaire requis."
 

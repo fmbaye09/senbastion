@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { Art24Context, Art24Level, Incident, MetaBundle, OllamaStatus } from "../types";
 import { cleanIncidentTitle, formatSeverityLabel } from "./format";
 import { DeadlineBar } from "./DeadlineBar";
+import { AiPanel } from "./AiPanel";
 
 interface IncidentWorkspaceProps {
   incident: Incident;
@@ -227,6 +228,32 @@ export function IncidentWorkspace({
           </button>
         ))}
       </div>
+
+      <section className="panel">
+        <h2 className="panel-title">Décision : {incident.decision.verdict}</h2>
+        <p>{incident.decision.basis}</p>
+        <h3>Pourquoi</h3>
+        <ul>
+          {incident.decision.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+        {incident.decision.recipients.length > 0 && (
+          <p>
+            <strong>Destinataires :</strong> {incident.decision.recipients.join(" ; ")}
+          </p>
+        )}
+        {incident.decision.next_actions.length > 0 && (
+          <p>
+            <strong>À faire maintenant :</strong> {incident.decision.next_actions.join(" ; ")}
+          </p>
+        )}
+        <p>
+          <em>{incident.decision.notice}</em>
+        </p>
+      </section>
+
+      <AiPanel key={incident.id} incident={incident} onUpdated={onUpdated} />
 
       {tab === "qualification" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>

@@ -230,6 +230,22 @@ def build_incident_pdf(
     story.append(meta_table)
     story.append(Spacer(1, 5 * mm))
 
+    decision = incident.get("decision")
+    if decision:
+        story.append(_p(f"Décision proposée : {decision['verdict']}", s_h2))
+        for reason in decision["reasons"]:
+            story.append(_p(f"• {reason}", s_body))
+        story.append(_p(decision["notice"], s_small))
+
+    ai = incident.get("ai_analysis")
+    if ai:
+        story.append(_p("Propositions de l'IA (aide à la décision, à vérifier)", s_h2))
+        story.append(_p(ai["analysis"], s_body))
+        for title, key in (("Causes possibles", "probable_causes"), ("Actions proposées", "proposed_actions"), ("À vérifier", "missing_info")):
+            story.append(_p(title, s_label))
+            for item in ai[key]:
+                story.append(_p(f"• {item}", s_body))
+
     # 3. Rubrique 1 — Description, gravité et impact (Art. 35 al. 4 §1 & Art. 24)
     story.append(_p("1. Description détaillée de l'incident, gravité et impact (Art. 35 al. 4 §1 & Art. 24)", s_h2))
     story.append(_p(incident["report_description"], s_body))
@@ -239,7 +255,8 @@ def build_incident_pdf(
         story.append(_p(incident["executive_summary"], s_body))
 
     # Règles explicables (top 8)
-    rules = incident.get("triggered_rules", [])[:10]
+    all_rules = incident.get("triggered_rules", [])
+    rules = all_rules[:10] + [r for r in all_rules[10:] if r.get("ai")]
     if rules:
         story.append(Spacer(1, 3 * mm))
         rule_rows = [[_p("Règle / Critère", s_label), _p("Base légale / Référentiel", s_label), _p("Pts", s_label)]]

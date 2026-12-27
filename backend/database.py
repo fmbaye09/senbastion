@@ -98,6 +98,9 @@ def init_db(db_path: Path | None = None) -> None:
             );
             """
         )
+        columns = {r["name"] for r in conn.execute("PRAGMA table_info(incidents)")}
+        if "ai_analysis" not in columns:
+            conn.execute("ALTER TABLE incidents ADD COLUMN ai_analysis TEXT NOT NULL DEFAULT ''")
 
 
 JSON_COLUMNS = {
@@ -118,6 +121,7 @@ BOOL_COLUMNS = {
 
 def serialize_incident_row(row: sqlite3.Row) -> dict[str, Any]:
     data = dict(row)
+    data["ai_analysis"] = json.loads(data["ai_analysis"]) if data.get("ai_analysis") else None
     for col in JSON_COLUMNS:
         if col in data and isinstance(data[col], str):
             data[col] = json.loads(data[col])

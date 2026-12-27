@@ -54,7 +54,27 @@ export interface CountdownInfo {
   remaining_seconds_72h: number | null;
 }
 
+export interface Decision {
+  notify: boolean;
+  verdict: string;
+  basis: string;
+  reasons: string[];
+  recipients: string[];
+  next_actions: string[];
+  notice: string;
+}
+
+export interface AiAnalysis {
+  analysis: string;
+  probable_causes: string[];
+  proposed_actions: string[];
+  missing_info: string[];
+  model: string;
+}
+
 export interface Incident {
+  ai_analysis: AiAnalysis | null;
+  decision: Decision;
   id: string;
   reference: string;
   title: string;
