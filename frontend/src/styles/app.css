@@ -118,6 +118,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
 .art24-item { display: flex; flex-direction: column; gap: 6px; }
 .art24-item label { font-weight: 600; }
 .art24-item .field-hint { flex: 1; }
+.art24-item .select { margin-top: auto; }
 .card-art .badge { color: #fff; }
 
 .deadline-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }

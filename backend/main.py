@@ -618,13 +618,13 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                 )
 
         if total >= 80:
-            level = "AVANCÉE"
+            level = "AVANCÉ"
         elif total >= 55:
             level = "INTERMÉDIAIRE"
         elif total >= 30:
-            level = "ÉMERGENTE"
+            level = "ÉMERGENT"
         else:
-            level = "INSUFFISANTE"
+            level = "INSUFFISANT"
 
         now_iso = datetime.now(timezone.utc).isoformat()
         with get_connection(db_path) as conn:

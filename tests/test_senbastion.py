@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+os.environ["SENBASTION_DISABLE_AI"] = "1"
 
 from fastapi.testclient import TestClient
 
 from backend.main import create_app
+from backend.rules_engine import evaluate_incident, has_pattern
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SAMPLES_PATH = ROOT_DIR / "data" / "sample_incidents.json"
@@ -146,5 +150,93 @@ def test_maturity_evaluation(tmp_path: Path):
     assert eval_res.status_code == 200
     body = eval_res.json()
     assert body["score"] == 80
-    assert body["level"] == "AVANCÉE"
+    assert body["level"] == "AVANCÉ"
     assert len(body["recommendations"]) == 4
+
+
+def test_ai_opinion_raises_never_lowers_and_non_qualifie():
+    assert has_pattern("dos", "dossier client") is False
+    assert has_pattern("dos", "attaque dos détectée") is True
+
+    # Alerte sans mot-clé technique -> non_qualifie, FAIBLE
+    neutral = evaluate_incident(
+        raw_alert="Ralentissement inhabituel du portail interne depuis la mise à jour nocturne.",
+        sector="energie",
+    )
+    assert neutral["category_id"] == "non_qualifie"
+    assert neutral["severity_level"] == "FAIBLE"
+
+    # Avis IA peut relever la gravité et qualifier la catégorie sans mot-clé
+    raised = evaluate_incident(
+        raw_alert="Ralentissement inhabituel du portail interne depuis la mise à jour nocturne.",
+        sector="energie",
+        ai_opinion={
+            "category_id": "deni_de_service",
+            "severity_level": "ÉLEVÉE",
+            "justification": "Dégradation majeure compatible avec une saturation.",
+            "model": "qwen2.5:3b",
+        },
+    )
+    assert raised["category_id"] == "deni_de_service"
+    assert raised["severity_level"] == "ÉLEVÉE"
+    ai_rule = next(r for r in raised["triggered_rules"] if r.get("ai"))
+    assert ai_rule["points"] > 0
+
+    # Avis IA ne peut jamais abaisser la gravité issue des règles
+    ransomware = evaluate_incident(
+        raw_alert="Ransomware LockBit détecté, fichiers .encrypted sur serveur critique et demande de rançon.",
+        sector="finance",
+        art24_context={
+            "art24_a": "majeur",
+            "art24_b": "eleve",
+            "art24_c": "eleve",
+            "art24_d": "eleve",
+            "art24_e": "modere",
+            "art24_f": "modere",
+        },
+        ai_opinion={
+            "category_id": "rancongiciel",
+            "severity_level": "FAIBLE",
+            "justification": "Faux positif estimé.",
+            "model": "qwen2.5:3b",
+        },
+    )
+    assert ransomware["severity_level"] == "CRITIQUE"
+    ai_rule_low = next(r for r in ransomware["triggered_rules"] if r.get("ai"))
+    assert ai_rule_low["points"] == 0
+
+
+def test_visa_revocation_on_confinement_update(tmp_path: Path):
+    app = create_app(db_path=tmp_path / "visa.db")
+    client = TestClient(app)
+
+    create_res = client.post(
+        "/api/incidents",
+        json={
+            "title": "Test révocation visa",
+            "raw_alert": "Ransomware détecté sur poste comptable, fichiers chiffrés.",
+            "source_format": "text",
+            "sector": "finance",
+            "operator_label": "Opérateur désigné comme critique — Secteur Finance",
+            "designated_officer": "RSSI Test",
+        },
+    )
+    assert create_res.status_code == 200
+    inc = create_res.json()
+
+    val_res = client.post(
+        f"/api/incidents/{inc['id']}/validate",
+        json={"validator_name": "RSSI Test", "validator_role": "RSSI", "attested": True},
+    )
+    assert val_res.status_code == 200
+    assert val_res.json()["human_validated"] is True
+    assert val_res.json()["content_sha256"] != ""
+
+    action_id = inc["confinement_checklist"][0]["id"]
+    conf_res = client.patch(
+        f"/api/incidents/{inc['id']}/confinement/{action_id}",
+        json={"done": True, "note": "Isolé", "actor": "RSSI Test"},
+    )
+    assert conf_res.status_code == 200
+    assert conf_res.json()["human_validated"] is False
+    assert conf_res.json()["content_sha256"] == ""

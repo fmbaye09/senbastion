@@ -2,10 +2,16 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any
 import httpx
 
 OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+OLLAMA_NUM_CTX = 4096
+
+
+def _ai_disabled() -> bool:
+    return os.getenv("SENBASTION_DISABLE_AI", "").strip().lower() in ("1", "true", "yes")
 
 
 async def check_ollama_status() -> dict[str, Any]:
@@ -36,6 +42,8 @@ LEVELS = ["FAIBLE", "MODÉRÉE", "ÉLEVÉE", "CRITIQUE"]
 
 async def classify_incident(raw_alert: str, categories: dict[str, Any]) -> dict[str, str] | None:
     """Avis du modèle local sur la catégorie et la gravité. None si indisponible ou réponse invalide."""
+    if _ai_disabled():
+        return None
     status = await check_ollama_status()
     model = os.getenv("SENBASTION_MODEL") or status.get("default_model")
     if not status["available"] or not model:
@@ -52,7 +60,8 @@ async def classify_incident(raw_alert: str, categories: dict[str, Any]) -> dict[
     }
     listing = "\n".join(f"- {cid} : {c['label']}" for cid, c in categories.items())
     system = (
-        "Tu qualifies des incidents de cybersécurité pour un opérateur d'infrastructure critique au Sénégal.\n"
+        "Tu qualifies des incidents de cybersécurité pour un opérateur d'Infrastructure d'Information Critique (IIC) au Sénégal (Loi n° 2026-20).\n"
+        "IIC signifie toujours Infrastructure d'Information Critique.\n"
         f"Catégories :\n{listing}\n"
         "Gravité : FAIBLE (mineur ou bloqué), MODÉRÉE (impact limité), ÉLEVÉE (service ou données "
         "significativement touchés), CRITIQUE (service essentiel interrompu ou compromission étendue).\n"
@@ -61,7 +70,7 @@ async def classify_incident(raw_alert: str, categories: dict[str, Any]) -> dict[
         "Réponds en JSON, avec une justification d'une phrase en français, sans rien inventer."
     )
     try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        async with httpx.AsyncClient(timeout=90.0) as client:
             resp = await client.post(
                 f"{OLLAMA_BASE_URL}/api/generate",
                 json={
@@ -70,7 +79,7 @@ async def classify_incident(raw_alert: str, categories: dict[str, Any]) -> dict[
                     "prompt": f"<alerte>\n{raw_alert[:6000]}\n</alerte>",
                     "format": schema,
                     "stream": False,
-                    "options": {"temperature": 0},
+                    "options": {"temperature": 0, "num_ctx": OLLAMA_NUM_CTX},
                 },
             )
             resp.raise_for_status()
@@ -92,6 +101,8 @@ _LISTS = ("probable_causes", "proposed_actions", "missing_info")
 
 async def analyze_incident(incident: dict[str, Any]) -> dict[str, Any] | None:
     """Analyse du cas par le modèle local, à partir de tout le dossier. None si impossible."""
+    if _ai_disabled():
+        return None
     status = await check_ollama_status()
     model = os.getenv("SENBASTION_MODEL") or status.get("default_model")
     if not status["available"] or not model:
@@ -123,7 +134,8 @@ async def analyze_incident(incident: dict[str, Any]) -> dict[str, Any] | None:
         "required": ["analysis", *_LISTS],
     }
     system = (
-        "Tu aides un responsable sécurité au Sénégal à traiter un incident. Réponds en français et en JSON.\n"
+        "Tu aides un responsable sécurité d'une Infrastructure d'Information Critique (IIC) au Sénégal (Loi n° 2026-20) à traiter un incident. Réponds en français et en JSON.\n"
+        "IIC signifie toujours Infrastructure d'Information Critique.\n"
         "analysis : 3 à 5 phrases sur ce que l'on sait et ce que l'on ignore.\n"
         "probable_causes : 2 à 4 hypothèses, de la plus probable à la moins probable, pannes comprises.\n"
         "proposed_actions : 3 à 6 actions concrètes adaptées à CE cas. Vérifie avant de couper ou d'effacer.\n"
@@ -143,7 +155,7 @@ async def analyze_incident(incident: dict[str, Any]) -> dict[str, Any] | None:
                     "prompt": "<dossier>\n" + json.dumps(context, ensure_ascii=False) + "\n</dossier>",
                     "format": schema,
                     "stream": False,
-                    "options": {"temperature": 0.2, "num_ctx": 8192},
+                    "options": {"temperature": 0.2, "num_ctx": OLLAMA_NUM_CTX},
                 },
             )
             resp.raise_for_status()
@@ -200,13 +212,21 @@ async def generate_executive_summary(
     incident: dict[str, Any],
     preferred_model: str | None = None,
 ) -> dict[str, str | bool]:
+    if _ai_disabled():
+        return {
+            "summary": deterministic_summary(incident),
+            "provider": "local_deterministic",
+            "ollama_available": False,
+        }
     status = await check_ollama_status()
-    model_name = preferred_model or status.get("default_model")
+    model_name = preferred_model or os.getenv("SENBASTION_MODEL") or status.get("default_model")
 
     if status["available"] and model_name:
         prompt = (
             "Tu es un assistant de conformité cybersécurité au Sénégal (Loi n° 2026-20, Art. 35). "
+            "IIC signifie Infrastructure d'Information Critique. "
             "Rédige en français une synthèse exécutive concise (5 à 7 lignes maximum), factuelle et sobre, "
+            "en texte brut uniquement sans formatage Markdown (pas de **, pas de #), "
             "strictement basée sur les faits ci-dessous sans rien inventer :\n"
             f"- Référence : {incident['reference']}\n"
             f"- Entité : {incident['operator_label']}\n"
@@ -219,13 +239,20 @@ async def generate_executive_summary(
             f"- Données personnelles (CDP 72h) : {'Oui' if incident.get('cdp_72h_required') else 'Non'}\n"
         )
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with httpx.AsyncClient(timeout=60.0) as client:
                 resp = await client.post(
                     f"{OLLAMA_BASE_URL}/api/generate",
-                    json={"model": model_name, "prompt": prompt, "stream": False},
+                    json={
+                        "model": model_name,
+                        "prompt": prompt,
+                        "stream": False,
+                        "options": {"temperature": 0.2, "num_ctx": OLLAMA_NUM_CTX},
+                    },
                 )
                 if resp.status_code == 200:
                     text = (resp.json().get("response") or "").strip()
+                    text = re.sub(r"\*\*|__", "", text)
+                    text = re.sub(r"(?m)^#{1,6}\s*", "", text).strip()
                     if text:
                         return {
                             "summary": text,

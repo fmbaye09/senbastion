@@ -27,6 +27,8 @@ export function IncidentWorkspace({
 }: IncidentWorkspaceProps) {
   const [tab, setTab] = useState<TabId>("qualification");
   const [busy, setBusy] = useState(false);
+  const [summarizing, setSummarizing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [feedback, setFeedback] = useState("");
 
   const [desc, setDesc] = useState(incident.report_description);
@@ -92,6 +94,7 @@ export function IncidentWorkspace({
 
   const handleSummarize = async () => {
     setBusy(true);
+    setSummarizing(true);
     setFeedback("");
     try {
       const res = await api.summarizeIncident(incident.id);
@@ -102,6 +105,7 @@ export function IncidentWorkspace({
           : `Synthèse rédigée localement via ${res.provider}`
       );
     } finally {
+      setSummarizing(false);
       setBusy(false);
     }
   };
@@ -190,16 +194,27 @@ export function IncidentWorkspace({
             <FileDown size={16} strokeWidth={1.5} />
             <span>Exporter PDF</span>
           </a>
-          <button
-            type="button"
-            className="btn btn-danger btn-icon"
-            onClick={handleDelete}
-            disabled={busy}
-            title="Supprimer ce dossier"
-            aria-label="Supprimer ce dossier"
-          >
-            <Trash2 size={16} strokeWidth={1.5} />
-          </button>
+          {confirmDelete ? (
+            <>
+              <button type="button" className="btn btn-danger" onClick={handleDelete} disabled={busy}>
+                Confirmer la suppression
+              </button>
+              <button type="button" className="btn" onClick={() => setConfirmDelete(false)} disabled={busy}>
+                Annuler
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-danger btn-icon"
+              onClick={() => setConfirmDelete(true)}
+              disabled={busy}
+              title="Supprimer ce dossier"
+              aria-label="Supprimer ce dossier"
+            >
+              <Trash2 size={16} strokeWidth={1.5} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -210,7 +225,7 @@ export function IncidentWorkspace({
       <div className="tabs" role="tablist">
         {(
           [
-            { id: "qualification", label: "Gravité" },
+            { id: "qualification", label: "Décision et gravité" },
             { id: "confinement", label: `Actions (${doneCount}/${incident.confinement_checklist.length})` },
             { id: "rapport", label: "Rapport et validation" },
             { id: "journal", label: `Journal (${incident.action_logs.length})` },
@@ -229,34 +244,33 @@ export function IncidentWorkspace({
         ))}
       </div>
 
-      <section className="panel">
-        <h2 className="panel-title">Décision : {incident.decision.verdict}</h2>
-        <p>{incident.decision.basis}</p>
-        <h3>Pourquoi</h3>
-        <ul>
-          {incident.decision.reasons.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
-        {incident.decision.recipients.length > 0 && (
-          <p>
-            <strong>Destinataires :</strong> {incident.decision.recipients.join(" ; ")}
-          </p>
-        )}
-        {incident.decision.next_actions.length > 0 && (
-          <p>
-            <strong>À faire maintenant :</strong> {incident.decision.next_actions.join(" ; ")}
-          </p>
-        )}
-        <p>
-          <em>{incident.decision.notice}</em>
-        </p>
-      </section>
-
-      <AiPanel key={incident.id} incident={incident} onUpdated={onUpdated} />
-
       {tab === "qualification" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <section className="panel">
+            <h2 className="panel-title">Décision : {incident.decision.verdict}</h2>
+            <p>{incident.decision.basis}</p>
+            <h3>Pourquoi</h3>
+            <ul>
+              {incident.decision.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+            {incident.decision.recipients.length > 0 && (
+              <p>
+                <strong>Destinataires :</strong> {incident.decision.recipients.join(" ; ")}
+              </p>
+            )}
+            {incident.decision.next_actions.length > 0 && (
+              <p>
+                <strong>À faire maintenant :</strong> {incident.decision.next_actions.join(" ; ")}
+              </p>
+            )}
+            <p>
+              <em>{incident.decision.notice}</em>
+            </p>
+          </section>
+
+          <AiPanel key={incident.id} incident={incident} ollama={ollama} onUpdated={onUpdated} />
           <section className="panel">
             <div className="page-head">
               <h2 className="panel-title">Ce que la loi demande</h2>
@@ -348,6 +362,8 @@ export function IncidentWorkspace({
                 border: "1px solid var(--line)",
                 borderRadius: "var(--r)",
                 overflowX: "auto",
+                whiteSpace: "pre-wrap",
+                wordBreak: "break-word",
                 fontSize: 12,
                 lineHeight: "18px",
               }}
@@ -435,7 +451,9 @@ export function IncidentWorkspace({
                 <button type="button" className="btn" onClick={handleSummarize} disabled={busy}>
                   <Cpu size={16} strokeWidth={1.5} />
                   <span>
-                    {ollama?.available
+                    {summarizing
+                      ? "Rédaction en cours…"
+                      : ollama?.available
                       ? "Rédiger un résumé (modèle local)"
                       : "Rédiger un résumé"}
                   </span>
@@ -449,8 +467,8 @@ export function IncidentWorkspace({
 
             {incident.executive_summary && (
               <div className="notice info">
-                <span>
-                  Résumé : {incident.executive_summary}
+                <span style={{ whiteSpace: "pre-line" }}>
+                  <strong>Résumé :</strong> {incident.executive_summary}
                 </span>
               </div>
             )}
@@ -572,10 +590,13 @@ export function IncidentWorkspace({
 
           <form onSubmit={handleAddLog} style={{ display: "flex", gap: 8 }}>
             <input
+              id="log-msg"
+              name="log_msg"
               className="input"
               value={logMsg}
               onChange={(e) => setLogMsg(e.target.value)}
               placeholder="Consigner une action ou un échange avec le CERT"
+              aria-label="Consigner une action ou un échange avec le CERT"
             />
             <button type="submit" className="btn btn-primary" disabled={busy || !logMsg.trim()}>
               <Plus size={16} strokeWidth={1.5} />

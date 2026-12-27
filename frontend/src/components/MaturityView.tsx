@@ -8,6 +8,7 @@ export function MaturityView({ onUpdated }: { onUpdated?: () => void }) {
   const [assessor, setAssessor] = useState("Équipe RSSI et Conformité");
   const [latest, setLatest] = useState<MaturityAssessment | null>(null);
   const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState("");
 
   useEffect(() => {
     Promise.all([api.getMaturityQuestions(), api.getLatestMaturity()]).then(([qRes, lRes]) => {
@@ -28,9 +29,11 @@ export function MaturityView({ onUpdated }: { onUpdated?: () => void }) {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setSavedNotice("");
     try {
       const res = await api.evaluateMaturity({ answers, assessor_name: assessor });
       setLatest(res);
+      setSavedNotice(`Évaluation enregistrée : ${res.score}/100 (Niveau ${res.level}).`);
       onUpdated?.();
     } finally {
       setSaving(false);
@@ -49,6 +52,8 @@ export function MaturityView({ onUpdated }: { onUpdated?: () => void }) {
           </p>
         </div>
       </div>
+
+      {savedNotice && <div className="notice info">{savedNotice}</div>}
 
       {latest && (
         <section className="panel" style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
@@ -69,6 +74,7 @@ export function MaturityView({ onUpdated }: { onUpdated?: () => void }) {
           <label htmlFor="mat-assessor">Évaluateur</label>
           <input
             id="mat-assessor"
+            name="assessor"
             className="input"
             value={assessor}
             onChange={(e) => setAssessor(e.target.value)}
@@ -97,6 +103,8 @@ export function MaturityView({ onUpdated }: { onUpdated?: () => void }) {
                   </td>
                   <td style={{ minWidth: 168 }}>
                     <select
+                      id={`mat-${q.id}`}
+                      name={q.id}
                       aria-label={q.title}
                       className="select"
                       value={answers[q.id] ?? "partiel"}

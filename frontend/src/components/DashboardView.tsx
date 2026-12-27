@@ -220,15 +220,15 @@ export function DashboardView({
       <div className="page-head">
         <h2 className="section-title">Tous les dossiers</h2>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input type="search" className="input" style={{ width: 220 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un dossier" aria-label="Rechercher un dossier" />
-            <select aria-label="Filtrer par gravité" className="select" style={{ width: "auto" }} value={severity} onChange={(e) => setSeverity(e.target.value)}>
+            <input id="dash-search" name="search" type="search" className="input" style={{ width: 220 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un dossier" aria-label="Rechercher un dossier" />
+            <select id="dash-severity" name="severity" aria-label="Filtrer par gravité" className="select" style={{ width: "auto" }} value={severity} onChange={(e) => setSeverity(e.target.value)}>
               <option value="ALL">Toutes les gravités</option>
               <option value="CRITIQUE">Critique</option>
               <option value="ÉLEVÉE">Élevée</option>
               <option value="MODÉRÉE">Modérée</option>
               <option value="FAIBLE">Faible</option>
             </select>
-            <select aria-label="Filtrer par obligation" className="select" style={{ width: "auto" }} value={regime} onChange={(e) => setRegime(e.target.value)}>
+            <select id="dash-regime" name="regime" aria-label="Filtrer par obligation" className="select" style={{ width: "auto" }} value={regime} onChange={(e) => setRegime(e.target.value)}>
               <option value="ALL">Tous les dossiers</option>
               <option value="ART35">À notifier sous 24 h</option>
               <option value="CDP">À déclarer à la CDP</option>
