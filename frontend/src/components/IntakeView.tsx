@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { FileUp } from "lucide-react";
 import type { Art24Context, Art24Level, MetaBundle, SampleIncident } from "../types";
+import { ART24_SHORT } from "./format";
 
 interface IntakeViewProps {
   meta: MetaBundle;
@@ -263,7 +264,7 @@ export function IntakeView({ meta, onSubmit, onCancel }: IntakeViewProps) {
               checked={personalData}
               onChange={(e) => setPersonalData(e.target.checked)}
             />
-            Des données personnelles sont peut-être touchées (CDP, 72 h, art. 13)
+            Données personnelles peut-être touchées (CDP, 72 h)
           </label>
           <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13 }}>
             <input
@@ -271,7 +272,7 @@ export function IntakeView({ meta, onSubmit, onCancel }: IntakeViewProps) {
               checked={transborder}
               onChange={(e) => setTransborder(e.target.checked)}
             />
-            L'incident touche peut-être un autre pays (art. 35)
+            Autre pays peut-être touché
           </label>
         </div>
 
@@ -287,7 +288,7 @@ export function IntakeView({ meta, onSubmit, onCancel }: IntakeViewProps) {
             {meta.article_24_criteria.map((c) => (
               <div key={c.id} className="art24-item">
                 <label htmlFor={`crit-${c.id}`} style={{ fontSize: 13, fontWeight: 500 }}>
-                  {c.label}
+                  {ART24_SHORT[c.id]}
                 </label>
                 <span className="field-hint">{c.description}</span>
                 <select
@@ -317,7 +318,7 @@ export function IntakeView({ meta, onSubmit, onCancel }: IntakeViewProps) {
             </button>
           )}
           <button key={step === 2 ? "send" : "next"} type="submit" className="btn btn-primary" disabled={submitting}>
-            {step < 2 ? "Continuer" : submitting ? "Analyse en cours…" : "Analyser et ouvrir le dossier"}
+            {step < 2 ? "Continuer" : submitting ? "Analyse en cours…" : "Créer le dossier"}
           </button>
         </div>
       </form>

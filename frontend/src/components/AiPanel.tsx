@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { Incident, OllamaStatus } from "../types";
+import { Fold } from "./Fold";
 
 const autoStartedIds = new Set<string>();
 
@@ -36,16 +37,16 @@ export function AiPanel({ incident, ollama, onUpdated }: AiPanelProps) {
     }
   }, [incident.id, incident.human_validated, ollama?.available, ai]);
 
-  const list = (title: string, items: string[]) => (
-    <>
-      <h3>{title}</h3>
-      <ul>
-        {items.map((item, i) => (
-          <li key={i}>{item}</li>
-        ))}
-      </ul>
-    </>
-  );
+  const list = (title: string, items: string[]) =>
+    items.length > 0 && (
+      <Fold title={title} aside={items.length}>
+        <ul>
+          {items.map((item, i) => (
+            <li key={i}>{item}</li>
+          ))}
+        </ul>
+      </Fold>
+    );
 
   const handleActionClick = () => {
     if (incident.human_validated && !confirmRerun) {
@@ -58,27 +59,26 @@ export function AiPanel({ incident, ollama, onUpdated }: AiPanelProps) {
   return (
     <section className="panel">
       <h2 className="panel-title">Propositions de l'IA</h2>
-      {busy && <p>L'IA analyse le dossier, cela peut prendre une à deux minutes…</p>}
+      {busy && <p className="field-hint">Analyse en cours, une à deux minutes…</p>}
       {error && <p role="alert">{error}</p>}
       {!ai && !busy && !error && incident.human_validated && (
         <p className="field-hint">
-          Dossier déjà validé : l'analyse IA n'est pas lancée automatiquement afin de préserver le visa.
+          Dossier validé : lancer l'analyse annulera le visa.
         </p>
       )}
       {!ai && !busy && !error && !incident.human_validated && ollama && !ollama.available && (
         <p className="field-hint">
-          Ollama local non détecté : démarrez Ollama pour générer des propositions IA.
+          Ollama n'est pas démarré.
         </p>
       )}
       {ai && (
         <>
           <p>{ai.analysis}</p>
-          {list("Causes possibles", ai.probable_causes)}
-          {list("Actions proposées", ai.proposed_actions)}
-          {list("À vérifier", ai.missing_info)}
-          <p>
-            <em>Générées par {ai.model}. Aide à la décision : à vérifier avant d'agir.</em>
-          </p>
+          <div>
+            {list("Actions proposées", ai.proposed_actions)}
+            {list("Causes possibles", ai.probable_causes)}
+            {list("À vérifier", ai.missing_info)}
+          </div>
         </>
       )}
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -96,6 +96,7 @@ export function AiPanel({ incident, ollama, onUpdated }: AiPanelProps) {
             {ai ? "Relancer l'analyse" : "Analyser avec l'IA"}
           </button>
         )}
+        {ai && <span className="field-hint">Généré par {ai.model}, à vérifier avant d'agir</span>}
       </div>
     </section>
   );
