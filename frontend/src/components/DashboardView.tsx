@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Database, Factory, FileDown, KeyRound, Lock, ServerCrash, ShieldAlert } from "lucide-react";
 import type { Incident, IncidentStats, MaturityAssessment, SampleIncident } from "../types";
-import { cleanIncidentTitle, formatSeverityLabel, severityTag } from "./format";
+import { cleanIncidentTitle } from "./format";
+import { SeverityLabel } from "./SeverityLabel";
 import { DeadlineBar, formatRemainingSeconds } from "./DeadlineBar";
 
 const CATEGORY: Record<string, { label: string; Icon: typeof Lock }> = {
@@ -116,7 +117,6 @@ function Hero({ incidents, onOpen }: { incidents: Incident[]; onOpen: (id: strin
         <div className="hero-text">
           <span className="field-hint">Dossier le plus urgent</span>
           <h2>{cleanIncidentTitle(top.title)}</h2>
-          <p className="field-hint">{top.category_label}</p>
           <button type="button" className="btn btn-primary" onClick={() => onOpen(top.id)}>Traiter ce dossier</button>
         </div>
       </section>
@@ -171,10 +171,7 @@ export function DashboardView({
 
   const head = (
     <div className="page-head">
-      <div>
-        <h1 className="page-title">Incidents</h1>
-        <p className="page-sub">Préparez la notification dans les 24 h suivant le constat (loi n° 2026-20).</p>
-      </div>
+      <h1 className="page-title">Incidents</h1>
     </div>
   );
 
@@ -187,7 +184,7 @@ export function DashboardView({
         <section className="panel empty">
           <h2 className="panel-title">Aucun incident enregistré</h2>
           <p className="page-sub">
-            Saisissez une alerte pour obtenir sa gravité, les premières actions et un brouillon de rapport.
+            Saisissez une alerte pour obtenir sa gravité et un brouillon de rapport.
           </p>
           <button type="button" className="btn btn-primary" onClick={onNewAlert}>
             Saisir une alerte
@@ -253,22 +250,22 @@ export function DashboardView({
           return (
             <article key={inc.id} className="card">
               <div className="card-art">
-                <span className={`badge ${severityTag(inc.severity_level)}`}>{formatSeverityLabel(inc.severity_level)}</span>
-                <Icon className="card-icon" size={54} strokeWidth={1.25} />
+                <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
                 <strong>{label}</strong>
-                <span className="mono">{inc.reference}</span>
+                <SeverityLabel level={inc.severity_level} />
               </div>
               <div className="card-body">
                 <h3>{cleanIncidentTitle(inc.title)}</h3>
-                <p className="field-hint">
-                  {inc.art35_required ? "Notification sous 24 h" : "Régime ordinaire"}
-                  {inc.cdp_72h_required ? ", CDP sous 72 h" : ""}. {inc.human_validated ? "Validé" : "Brouillon"}
+                <p className="field-hint meta">
+                  <span className="mono">{inc.reference}</span>
+                  {inc.cdp_72h_required && <span>CDP sous 72 h</span>}
+                  {inc.human_validated && <span className="tone-ok">Validé</span>}
                 </p>
                 <div className="card-foot">
                   <DeadlineBar countdown={inc.countdown} art35Required={inc.art35_required} compact />
                   <span className="card-actions">
                     <a className="btn btn-sm btn-icon" href={`/api/incidents/${inc.id}/pdf`} title="Télécharger le PDF" aria-label={`Télécharger le PDF ${inc.reference}`}>
-                      <FileDown size={15} />
+                      <FileDown size={16} strokeWidth={1.5} />
                     </a>
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => onOpenIncident(inc.id)}>
                       Ouvrir

@@ -48,7 +48,7 @@ export function MaturityView({ onUpdated }: { onUpdated?: () => void }) {
             Auto-évaluation
           </h1>
           <p className="page-sub">
-            Dix questions pour voir où vous en êtes face à la loi n° 2026-20.
+            Dix questions sur la loi n° 2026-20
           </p>
         </div>
       </div>
@@ -58,13 +58,12 @@ export function MaturityView({ onUpdated }: { onUpdated?: () => void }) {
       {latest && (
         <section className="panel" style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 13, opacity: 1 }}>Dernière évaluation par {latest.assessor_name}</div>
-            <div className="score" style={{ marginTop: 6 }}>
-              {latest.score} / 100
-            </div>
+            <div className="score">{latest.score}/100</div>
+            <div className="field-hint">Dernière évaluation, {latest.assessor_name}</div>
           </div>
-          <span className="tag">
-            Niveau {latest.level}, {latest.recommendations.length} écart(s)
+          <span>
+            Niveau {latest.level.toLowerCase()}, {latest.recommendations.length} écart
+            {latest.recommendations.length > 1 ? "s" : ""}
           </span>
         </section>
       )}
@@ -135,11 +134,11 @@ export function MaturityView({ onUpdated }: { onUpdated?: () => void }) {
 
       {latest && latest.recommendations.length > 0 && (
         <section className="panel">
-          <h2 className="panel-title" style={{ color: "var(--text)" }}>Actions prioritaires</h2>
+          <h2 className="panel-title" style={{ color: "var(--text)" }}>À mettre en conformité</h2>
           <ul style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 8, color: "var(--muted)" }}>
             {latest.recommendations.map((r) => (
               <li key={r.id}>
-                {r.action} <span className="field-hint">({r.article}, {r.status})</span>
+                {r.title} <span className="field-hint">({r.article}, {r.status})</span>
               </li>
             ))}
           </ul>

@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { Cpu, FileDown, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { Cpu, FileDown, PenLine, Plus, Save, ShieldCheck, Stamp, Trash2 } from "lucide-react";
 import { api } from "../api";
 import type { Art24Context, Art24Level, Incident, MetaBundle, OllamaStatus } from "../types";
-import { cleanIncidentTitle, formatSeverityLabel } from "./format";
+import { ART24_SHORT, cleanIncidentTitle } from "./format";
+import { SeverityLabel } from "./SeverityLabel";
 import { DeadlineBar } from "./DeadlineBar";
 import { AiPanel } from "./AiPanel";
+import { Fold } from "./Fold";
 
 interface IncidentWorkspaceProps {
   incident: Incident;
@@ -154,36 +156,32 @@ export function IncidentWorkspace({
     }
   };
 
+  // Les 3 règles les plus lourdes ; un avis de l'IA qui relève le score est toujours affiché.
+  const scored = incident.triggered_rules.filter((r) => r.points > 0).sort((a, b) => b.points - a.points);
+  const mainFactors = [
+    ...scored.filter((r) => r.id !== "AI-OPINION").slice(0, 3),
+    ...scored.filter((r) => r.id === "AI-OPINION"),
+  ];
   const doneCount = incident.confinement_checklist.filter((c) => c.done).length;
 
   return (
     <>
       <div className="page-head">
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-            <span className="mono tag">{incident.reference}</span>
-            <span
-              className={`tag ${
-                incident.severity_level === "CRITIQUE"
-                  ? "tag-danger"
-                  : incident.severity_level === "ÉLEVÉE"
-                  ? "tag-warn"
-                  : "tag-info"
-              }`}
-            >
-              Gravité {formatSeverityLabel(incident.severity_level).toLowerCase()} ({incident.severity_score}/100)
-            </span>
-            <span className={`tag ${incident.human_validated ? "tag-ok" : ""}`}>
+          <div className="file-label">
+            <SeverityLabel level={incident.severity_level} score={incident.severity_score} />
+            <span>
+              {incident.human_validated ? (
+                <Stamp size={15} strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <PenLine size={15} strokeWidth={1.75} aria-hidden="true" />
+              )}
               {incident.human_validated ? "Validé" : "Brouillon"}
             </span>
+            <span className="mono">{incident.reference}</span>
           </div>
-          <h1 className="page-title" >
-            {cleanIncidentTitle(incident.title)}
-          </h1>
-          <p className="page-sub">
-            {incident.operator_label}. À transmettre à l'ANC (CERT national) et à : {incident.sector_authority}
-            {incident.cdp_72h_required ? ", ainsi qu'à la CDP sous 72 h" : ""}
-          </p>
+          <h1 className="page-title">{cleanIncidentTitle(incident.title)}</h1>
+          <p className="page-sub">{incident.operator_label}</p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -225,10 +223,10 @@ export function IncidentWorkspace({
       <div className="tabs" role="tablist">
         {(
           [
-            { id: "qualification", label: "Décision et gravité" },
-            { id: "confinement", label: `Actions (${doneCount}/${incident.confinement_checklist.length})` },
-            { id: "rapport", label: "Rapport et validation" },
-            { id: "journal", label: `Journal (${incident.action_logs.length})` },
+            { id: "qualification", label: "Décision" },
+            { id: "confinement", label: `Actions ${doneCount}/${incident.confinement_checklist.length}` },
+            { id: "rapport", label: "Rapport" },
+            { id: "journal", label: "Journal" },
           ] as Array<{ id: TabId; label: string }>
         ).map((t) => (
           <button
@@ -247,89 +245,53 @@ export function IncidentWorkspace({
       {tab === "qualification" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <section className="panel">
-            <h2 className="panel-title">Décision : {incident.decision.verdict}</h2>
-            <p>{incident.decision.basis}</p>
-            <h3>Pourquoi</h3>
-            <ul>
-              {incident.decision.reasons.map((r) => (
-                <li key={r}>{r}</li>
-              ))}
-            </ul>
-            {incident.decision.recipients.length > 0 && (
-              <p>
-                <strong>Destinataires :</strong> {incident.decision.recipients.join(" ; ")}
-              </p>
-            )}
-            {incident.decision.next_actions.length > 0 && (
-              <p>
-                <strong>À faire maintenant :</strong> {incident.decision.next_actions.join(" ; ")}
-              </p>
-            )}
-            <p>
-              <em>{incident.decision.notice}</em>
-            </p>
+            <h2 className="verdict">{incident.decision.verdict}</h2>
+            {!incident.decision.notify && <p className="field-hint">{incident.decision.basis}</p>}
+            <dl className="facts">
+              {incident.decision.recipients.length > 0 && (
+                <>
+                  <dt>Destinataires</dt>
+                  <dd>
+                    {incident.decision.recipients.map((r) => (
+                      <div key={r}>{r}</div>
+                    ))}
+                  </dd>
+                </>
+              )}
+              {incident.decision.next_actions.length > 0 && (
+                <>
+                  <dt>À faire maintenant</dt>
+                  <dd>
+                    {incident.decision.next_actions.map((a) => (
+                      <div key={a}>{a}</div>
+                    ))}
+                  </dd>
+                </>
+              )}
+              {mainFactors.length > 0 && (
+                <>
+                  <dt>Pourquoi</dt>
+                  <dd>
+                    {mainFactors.map((r, i) => (
+                      <div key={`${r.id}-${i}`}>
+                        {r.label.replace("Catégorie identifiée : ", "")} <span className="mono field-hint">+{r.points}</span>
+                      </div>
+                    ))}
+                  </dd>
+                </>
+              )}
+            </dl>
+            <p className="field-hint">{incident.decision.notice}</p>
           </section>
 
           <AiPanel key={incident.id} incident={incident} ollama={ollama} onUpdated={onUpdated} />
           <section className="panel">
-            <div className="page-head">
-              <h2 className="panel-title">Ce que la loi demande</h2>
-              <span className="tag">{incident.category_label}</span>
-            </div>
-            <p style={{ margin: 0, color: "var(--muted)" }}>
-              <span style={{ color: "var(--text)", fontWeight: 500 }}>Art. 35 :</span>{" "}
-              {incident.art35_reason}
-            </p>
-            <p style={{ margin: 0, color: "var(--muted)" }}>
-              <span style={{ color: "var(--text)", fontWeight: 500 }}>Art. 13 (CDP) :</span>{" "}
-              {incident.cdp_reason}
-            </p>
-            <div className="field-hint mono">
-              {incident.mitre_attack}. {incident.nist_sp_800_61}
-            </div>
-          </section>
-
-          <section className="panel">
-            <div className="page-head">
-              <h2 className="panel-title">Pourquoi ce niveau de gravité</h2>
-              <span className="mono field-hint">Score {incident.severity_score}/100</span>
-            </div>
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Règle ou critère</th>
-                    <th>Élément observé</th>
-                    <th>Référence</th>
-                    <th className="num">Points</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {incident.triggered_rules.map((r, idx) => (
-                    <tr key={`${r.id}-${idx}`}>
-                      <td style={{ fontWeight: 500 }}>{r.label}</td>
-                      <td style={{ color: "var(--muted)" }}>{r.evidence}</td>
-                      <td style={{ color: "var(--muted)" }}>{r.legal_ref}</td>
-                      <td className="num mono">
-                        {r.points >= 0 ? `+${r.points}` : r.points}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="panel">
-            <div className="page-head">
-              <h2 className="panel-title">Impact (art. 24)</h2>
-              <span className="field-hint">La gravité se met à jour à chaque changement</span>
-            </div>
+            <h2 className="panel-title">Impact (art. 24)</h2>
             <div className="art24-grid">
               {meta.article_24_criteria.map((c) => (
                 <div key={c.id} className="art24-item">
                   <label htmlFor={`ws-${c.id}`} style={{ fontSize: 13, fontWeight: 500 }}>
-                    {c.label}
+                    {ART24_SHORT[c.id]}
                   </label>
                   <select
                     id={`ws-${c.id}`}
@@ -348,61 +310,85 @@ export function IncidentWorkspace({
             </div>
           </section>
 
-          <section className="panel">
-            <div className="page-head">
-              <h2 className="panel-title">Alerte d'origine et éléments repérés</h2>
-              <span className="mono field-hint">Format {incident.source_format}</span>
-            </div>
-            <pre
-              className="mono"
-              style={{
-                margin: 0,
-                padding: 12,
-                backgroundColor: "var(--bg)",
-                border: "1px solid var(--line)",
-                borderRadius: "var(--r)",
-                overflowX: "auto",
-                whiteSpace: "pre-wrap",
-                wordBreak: "break-word",
-                fontSize: 12,
-                lineHeight: "18px",
-              }}
-            >
-              {incident.raw_alert}
-            </pre>
-            <div style={{ display: "flex", gap: 20, flexWrap: "wrap", fontSize: 12, color: "var(--muted)" }}>
-              <span>IP : <span className="mono">{incident.extracted_iocs.ips.join(", ") || "—"}</span></span>
-              <span>Hôtes : <span className="mono">{incident.extracted_iocs.hosts.join(", ") || "—"}</span></span>
-              <span>Comptes : <span className="mono">{incident.extracted_iocs.accounts.join(", ") || "—"}</span></span>
-            </div>
-          </section>
-
-          <section className="panel">
-            <h2 className="panel-title">Sanctions encourues (Loi n° 2026-20)</h2>
-            <ul style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 4, color: "var(--muted)" }}>
-              {meta.sanctions_reference.administrative.map((s, i) => (
-                <li key={`adm-${i}`}>{s}</li>
-              ))}
-              {meta.sanctions_reference.penal_individual.map((s, i) => (
-                <li key={`pen-${i}`}>{s}</li>
-              ))}
-            </ul>
+          <section className="panel folds">
+            <Fold title="Calcul du score" aside={`${incident.severity_score}/100`}>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Règle ou critère</th>
+                      <th>Élément observé</th>
+                      <th>Référence</th>
+                      <th className="num">Points</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {incident.triggered_rules.map((r, idx) => (
+                      <tr key={`${r.id}-${idx}`}>
+                        <td style={{ fontWeight: 500 }}>{r.label}</td>
+                        <td style={{ color: "var(--muted)" }}>{r.evidence}</td>
+                        <td style={{ color: "var(--muted)" }}>{r.legal_ref}</td>
+                        <td className="num mono">
+                          {r.points >= 0 ? `+${r.points}` : r.points}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Fold>
+            <Fold title="Base légale">
+              <p>{incident.art35_reason}</p>
+              <p>{incident.cdp_reason}</p>
+              <p className="field-hint">
+                {incident.category_label}. {incident.mitre_attack}. {incident.nist_sp_800_61}
+              </p>
+            </Fold>
+            <Fold title="Alerte d'origine" aside={incident.source_format}>
+              <pre
+                className="mono"
+                style={{
+                  margin: 0,
+                  padding: 12,
+                  backgroundColor: "var(--bg)",
+                  border: "1px solid var(--line)",
+                  borderRadius: "var(--r)",
+                  overflowX: "auto",
+                  whiteSpace: "pre-wrap",
+                  wordBreak: "break-word",
+                  fontSize: 12,
+                  lineHeight: "18px",
+                }}
+              >
+                {incident.raw_alert}
+              </pre>
+              <div style={{ display: "flex", gap: 20, flexWrap: "wrap", fontSize: 12, color: "var(--muted)" }}>
+                <span>IP : <span className="mono">{incident.extracted_iocs.ips.join(", ") || "—"}</span></span>
+                <span>Hôtes : <span className="mono">{incident.extracted_iocs.hosts.join(", ") || "—"}</span></span>
+                <span>Comptes : <span className="mono">{incident.extracted_iocs.accounts.join(", ") || "—"}</span></span>
+              </div>
+            </Fold>
+            <Fold title="Sanctions encourues">
+              <ul>
+                {meta.sanctions_reference.administrative.map((s, i) => (
+                  <li key={`adm-${i}`}>{s}</li>
+                ))}
+                {meta.sanctions_reference.penal_individual.map((s, i) => (
+                  <li key={`pen-${i}`}>{s}</li>
+                ))}
+              </ul>
+            </Fold>
           </section>
         </div>
       )}
 
       {tab === "confinement" && (
         <section className="panel">
-          <div className="page-head">
-            <h2 className="panel-title">Actions de confinement : {incident.category_label}</h2>
-            <span className="mono field-hint">
-              {doneCount} sur {incident.confinement_checklist.length} exécutée(s)
-            </span>
-          </div>
+          <h2 className="panel-title">Actions de confinement</h2>
 
           {incident.category_id === "rancongiciel" && (
             <div className="notice warn">
-              Rappel Art. 14 et 29 : les paiements de rançon sont exclus des assurances cyber et toute indemnisation exige le dépôt d'une plainte judiciaire.
+              Rançon non couverte par l'assurance cyber. Toute indemnisation exige une plainte (art. 14 et 29).
             </div>
           )}
 
@@ -422,7 +408,7 @@ export function IncidentWorkspace({
                       {act.title}
                     </label>
                     <div className="field-hint" style={{ marginTop: 4 }}>
-                      {act.phase} : {act.detail}
+                      {act.detail}
                     </div>
                     {act.done_at && (
                       <div className="mono" style={{ fontSize: 12, color: "var(--ok)", marginTop: 4 }}>
@@ -430,6 +416,7 @@ export function IncidentWorkspace({
                       </div>
                     )}
                   </div>
+                  <span className="field-hint confinement-phase">{act.phase.split(" · ")[0]}</span>
                 </div>
               </div>
             ))}
@@ -441,21 +428,12 @@ export function IncidentWorkspace({
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <section className="panel">
             <div className="page-head">
-              <div>
-                <h2 className="panel-title">Brouillon du rapport (art. 35)</h2>
-                <div className="field-hint" style={{ marginTop: 4 }}>
-                  Relisez et corrigez les quatre rubriques exigées par la loi.
-                </div>
-              </div>
+              <h2 className="panel-title">Rapport (art. 35)</h2>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button type="button" className="btn" onClick={handleSummarize} disabled={busy}>
                   <Cpu size={16} strokeWidth={1.5} />
                   <span>
-                    {summarizing
-                      ? "Rédaction en cours…"
-                      : ollama?.available
-                      ? "Rédiger un résumé (modèle local)"
-                      : "Rédiger un résumé"}
+                    {summarizing ? "Rédaction en cours…" : "Rédiger un résumé"}
                   </span>
                 </button>
                 <button type="button" className="btn btn-primary" onClick={handleSaveReport} disabled={busy}>
@@ -527,10 +505,12 @@ export function IncidentWorkspace({
 
           <form className="panel" onSubmit={handleValidate}>
             <div className="page-head">
-              <h2 className="panel-title">Validation par un responsable</h2>
-              <span className={`tag ${incident.human_validated ? "tag-ok" : ""}`}>
-                {incident.human_validated ? `Validé, empreinte ${incident.content_sha256}` : "En attente"}
-              </span>
+              <h2 className="panel-title">Validation</h2>
+              {incident.human_validated && (
+                <span className="tone-ok">
+                  Validé, empreinte <span className="mono">{incident.content_sha256}</span>
+                </span>
+              )}
             </div>
 
             <div className="form-grid">
@@ -574,7 +554,7 @@ export function IncidentWorkspace({
               </button>
               <a className="btn" href={`/api/incidents/${incident.id}/pdf`}>
                 <FileDown size={16} strokeWidth={1.5} />
-                <span>Télécharger PDF</span>
+                <span>Exporter PDF</span>
               </a>
             </div>
           </form>
@@ -608,8 +588,7 @@ export function IncidentWorkspace({
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Horodatage UTC</th>
-                  <th>Type</th>
+                  <th>Heure UTC</th>
                   <th>Acteur</th>
                   <th>Événement</th>
                 </tr>
@@ -619,9 +598,6 @@ export function IncidentWorkspace({
                   <tr key={lg.id}>
                     <td className="mono" style={{ whiteSpace: "nowrap", color: "var(--muted)" }}>
                       {lg.timestamp.slice(0, 19).replace("T", " ")}
-                    </td>
-                    <td>
-                      <span className="mono tag">{lg.action_type}</span>
                     </td>
                     <td style={{ color: "var(--muted)" }}>{lg.actor}</td>
                     <td>{lg.message}</td>
