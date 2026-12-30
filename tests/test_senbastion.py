@@ -4,11 +4,14 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 os.environ["SENBASTION_DISABLE_AI"] = "1"
 
+import pytest
 from fastapi.testclient import TestClient
 
+from backend import main
 from backend.main import create_app
 from backend.rules_engine import evaluate_incident, has_pattern
 
@@ -240,3 +243,31 @@ def test_visa_revocation_on_confinement_update(tmp_path: Path):
     assert conf_res.status_code == 200
     assert conf_res.json()["human_validated"] is False
     assert conf_res.json()["content_sha256"] == ""
+
+
+def test_frontend_never_serves_files_outside_dist(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    dist = tmp_path / "frontend" / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("page", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("script", encoding="utf-8")
+    secret = tmp_path / "secret.db"
+    secret.write_text("confidentiel", encoding="utf-8")
+    monkeypatch.setattr(main, "FRONTEND_DIST", dist)
+    client = TestClient(create_app(db_path=tmp_path / "static.db"))
+
+    assert client.get("/").text == "page"
+    assert client.get("/assets/app.js").text == "script"
+    assert client.get("/api/health").status_code == 200
+    assert client.get("/api/inconnu").status_code == 404
+
+    for path in (
+        "/..%2f..%2fsecret.db",
+        "/..%5c..%5csecret.db",
+        "/%2e%2e/%2e%2e/secret.db",
+        "/assets/..%2f..%2f..%2fsecret.db",
+        "/" + quote(secret.as_posix(), safe=""),
+        "/" + quote(str(secret), safe=""),
+    ):
+        res = client.get(path)
+        assert res.status_code == 404, path
+        assert "confidentiel" not in res.text, path

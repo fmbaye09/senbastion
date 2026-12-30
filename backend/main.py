@@ -9,7 +9,6 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.countdown import compute_countdown, parse_utc, sync_milestone_alerts
@@ -655,19 +654,9 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         }
 
     # Montage du frontend compilé s'il existe
+    # StaticFiles refuse tout chemin qui sort de dist (« .. », chemins absolus).
     if FRONTEND_DIST.exists():
-        assets_dir = FRONTEND_DIST / "assets"
-        if assets_dir.exists():
-            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
-
-        @app.get("/{full_path:path}")
-        def serve_spa(full_path: str):
-            if full_path.startswith("api"):
-                raise HTTPException(status_code=404, detail="Route API introuvable.")
-            candidate = FRONTEND_DIST / full_path
-            if full_path and candidate.exists() and candidate.is_file():
-                return FileResponse(str(candidate))
-            return FileResponse(str(FRONTEND_DIST / "index.html"))
+        app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
 
     return app
 
