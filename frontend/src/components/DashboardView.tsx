@@ -3,7 +3,7 @@ import { Database, Factory, FileDown, KeyRound, Lock, ServerCrash, ShieldAlert }
 import type { Incident, IncidentStats, MaturityAssessment, SampleIncident } from "../types";
 import { cleanIncidentTitle } from "./format";
 import { SeverityLabel } from "./SeverityLabel";
-import { DeadlineBar, formatRemainingSeconds } from "./DeadlineBar";
+import { DeadlineBar, deadlineTone, formatLate, formatRemainingSeconds } from "./DeadlineBar";
 
 const CATEGORY: Record<string, { label: string; Icon: typeof Lock }> = {
   rancongiciel: { label: "Rançongiciel", Icon: Lock },
@@ -54,18 +54,20 @@ function Timeline({ incidents, onOpen }: { incidents: Incident[]; onOpen: (id: s
               <span style={{ left: "83.333%" }}>20 h</span>
               <span style={{ left: "100%" }}>24 h</span>
             </div>
-            <span className="tl-time">Reste</span>
+            <span className="tl-time">Reste / retard</span>
           </div>
           {rows.map(({ inc, left }) => {
             const elapsed = Math.min(1, Math.max(0, 1 - left / 86400));
-            const tone = left <= 4 * 3600 ? "danger" : left <= 12 * 3600 ? "warn" : "";
+            const title = cleanIncidentTitle(inc.title);
+            const late = left <= 0;
+            const time = late ? formatLate(left) : formatRemainingSeconds(left);
             return (
-              <button key={inc.id} type="button" className="tl-row" style={{ width: "100%" }} onClick={() => onOpen(inc.id)}>
-                <span className="tl-name">{cleanIncidentTitle(inc.title)}</span>
+              <button key={inc.id} type="button" className="tl-row" style={{ width: "100%" }} aria-label={`${title}, ${late ? "retard" : "reste"} ${time}`} onClick={() => onOpen(inc.id)}>
+                <span className="tl-name">{title}</span>
                 <span className="tl-track">
-                  <span className={`tl-fill ${tone}`} style={{ width: `${elapsed * 100}%` }} />
+                  <span className={`tl-fill ${deadlineTone(left)}`} style={{ width: `${elapsed * 100}%` }} />
                 </span>
-                <span className="tl-time mono">{left <= 0 ? "Dépassé" : formatRemainingSeconds(left)}</span>
+                <span className={`tl-time mono ${late ? "late" : ""}`}>{late ? `+${time}` : time}</span>
               </button>
             );
           })}
@@ -99,12 +101,12 @@ function Hero({ incidents, onOpen }: { incidents: Incident[]; onOpen: (id: strin
   return (
     <div className="hero">
       <section className="panel hero-main">
-        <div className="ring" style={{ background: `conic-gradient(var(--danger) ${used * 360}deg, var(--raised) 0)` }}>
+        <div className="ring" style={{ background: `conic-gradient(var(--${deadlineTone(rawLeft)}) ${used * 360}deg, var(--raised) 0)` }}>
           <div>
             {overdue ? (
               <>
-                <span className="mono ring-time" style={{ fontSize: 22, color: "var(--danger)" }}>Dépassé</span>
-                <span className="field-hint">délai 24 h</span>
+                <span className="mono ring-time" style={{ fontSize: 24, color: "var(--danger)" }}>{formatLate(rawLeft)}</span>
+                <span className="field-hint">de retard</span>
               </>
             ) : (
               <>

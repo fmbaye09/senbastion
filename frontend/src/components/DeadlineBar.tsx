@@ -13,10 +13,19 @@ export function formatRemainingSeconds(totalSeconds: number): string {
 }
 
 /** Durée d'un retard : heures exactes le premier jour, puis jours et heures. */
-function formatLate(seconds: number): string {
+export function formatLate(seconds: number): string {
   const late = Math.abs(seconds);
   if (late < 172800) return formatRemainingSeconds(late);
   return `${Math.floor(late / 86400)} j ${Math.floor((late % 86400) / 3600)} h`;
+}
+
+export type DeadlineTone = "ok" | "warn" | "danger";
+
+/** Vert dans les délais, orange dès 12 h écoulées, rouge dès 20 h. */
+export function deadlineTone(remaining: number): DeadlineTone {
+  if (remaining <= 4 * 3600) return "danger";
+  if (remaining <= 12 * 3600) return "warn";
+  return "ok";
 }
 
 export function formatDeadline(seconds: number): string {
@@ -44,13 +53,11 @@ export function DeadlineBar({ countdown, art35Required, compact = false }: Deadl
   const elapsedHours = elapsedSec / 3600;
   const ratio = Math.min(1, Math.max(0, elapsedSec / 86400));
 
-  let tone: "normal" | "warning" | "critical" = "normal";
+  const tone = art35Required ? deadlineTone(remaining24) : null;
   let status = "Temps restant";
   if (remaining24 <= 0) status = art35Required ? "Échéance 24 h dépassée depuis" : "24 h écoulées depuis";
   else if (elapsedHours >= 20) status = "Moins de 4 h restantes";
   else if (elapsedHours >= 12) status = "Plus de 12 h écoulées";
-  if (art35Required && elapsedHours >= 20) tone = "critical";
-  else if (art35Required && elapsedHours >= 12) tone = "warning";
 
   const remaining72 =
     countdown.cdp_72h_required && countdown.deadline_72h_iso
@@ -59,14 +66,8 @@ export function DeadlineBar({ countdown, art35Required, compact = false }: Deadl
 
   if (compact) {
     if (!art35Required) return <span className="field-hint">Régime ordinaire</span>;
-    const textColor =
-      tone === "critical"
-        ? "var(--danger)"
-        : tone === "warning"
-        ? "var(--warn)"
-        : "var(--text)";
     return (
-      <span className="mono" style={{ color: textColor, fontWeight: 700, fontSize: 13 }}>
+      <span className="mono" style={{ color: `var(--${tone})`, fontWeight: 700, fontSize: 13 }}>
         {formatDeadline(remaining24)}
       </span>
     );
@@ -86,7 +87,7 @@ export function DeadlineBar({ countdown, art35Required, compact = false }: Deadl
 
         <div>
           <div className="tl-track">
-            <span className={`tl-fill ${!art35Required ? "idle" : tone === "critical" ? "danger" : tone === "warning" ? "warn" : ""}`} style={{ width: `${ratio * 100}%` }} />
+            <span className={`tl-fill ${tone ?? ""}`} style={{ width: `${ratio * 100}%` }} />
           </div>
           <div className="tl-scale field-hint" style={{ marginTop: 10 }}>
             <span style={{ left: 0 }}>Constat</span>
@@ -106,9 +107,9 @@ export function DeadlineBar({ countdown, art35Required, compact = false }: Deadl
         )}
       </div>
 
-      <div className={`deadline-state ${tone === "critical" ? "fill-danger" : tone === "warning" ? "fill-warn" : ""}`}>
+      <div className={`deadline-state ${tone === "danger" || tone === "warn" ? `fill-${tone}` : ""}`}>
         <span>{status}</span>
-        <strong>{remaining24 <= 0 ? formatLate(remaining24) : formatRemainingSeconds(remaining24)}</strong>
+        <strong className={tone === "ok" ? "tone-ok" : undefined}>{remaining24 <= 0 ? formatLate(remaining24) : formatRemainingSeconds(remaining24)}</strong>
       </div>
     </section>
   );

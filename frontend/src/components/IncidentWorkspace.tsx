@@ -170,7 +170,7 @@ export function IncidentWorkspace({
         <div>
           <div className="file-label">
             <SeverityLabel level={incident.severity_level} score={incident.severity_score} />
-            <span>
+            <span className={incident.human_validated ? "tone-ok" : undefined}>
               {incident.human_validated ? (
                 <Stamp size={15} strokeWidth={1.75} aria-hidden="true" />
               ) : (
@@ -204,7 +204,7 @@ export function IncidentWorkspace({
           ) : (
             <button
               type="button"
-              className="btn btn-danger btn-icon"
+              className="btn btn-icon"
               onClick={() => setConfirmDelete(true)}
               disabled={busy}
               title="Supprimer ce dossier"
